@@ -97,6 +97,9 @@ class GfxRenderer {
   mutable uint32_t outOfRangeSuppressed = 0;
   // Emits the summary (if any) and rearms the limiter for the next frame.
   void reportOutOfRangePixels() const;
+  // Structural write barrier: drains any in-flight async refresh before a draw
+  // mutates the live framebuffer, so overlays and future screens are safe by default.
+  void waitForFrameBuffer() const;
 
   // "Paperback Look": drawn glyph pixels are smeared to fake heavier paperback ink (BW pass
   // only). Level 1 adds +1px right and +1px down; level 2 (Bolder) also adds +2px right, so

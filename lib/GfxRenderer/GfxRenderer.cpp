@@ -212,9 +212,17 @@ void GfxRenderer::FrameBufferLoan::end() {
 
 bool GfxRenderer::isFontCacheScanning() const { return fontCacheManager_ && fontCacheManager_->isScanning(); }
 
+void GfxRenderer::waitForFrameBuffer() const {
+  if (!_stripActive && __builtin_expect(display.isAsyncRefreshPending(), false)) {
+    display.waitRefreshComplete();
+  }
+}
+
 uint8_t* GfxRenderer::getWriteTarget() const {
   if (isFontCacheScanning()) return nullptr;
-  return _stripActive ? _stripBuf : frameBuffer;
+  if (_stripActive) return _stripBuf;
+  waitForFrameBuffer();
+  return frameBuffer;
 }
 
 void GfxRenderer::insertFont(const int fontId, EpdFontFamily font) {
@@ -614,6 +622,8 @@ void GfxRenderer::drawPixel(const int x, const int y, const bool state) const {
     }
     target = _stripBuf;
     rowY = static_cast<uint32_t>(phyY - _stripY0);
+  } else {
+    waitForFrameBuffer();
   }
 
   if (target == nullptr) {
@@ -1543,6 +1553,7 @@ void GfxRenderer::preserveImagePolarity(const int x, const int y, const int widt
       width <= 0 || height <= 0 || isFontCacheScanning()) {
     return;
   }
+  waitForFrameBuffer();
 
   int ax, ay, bx, by;
   rotateCoordinates(orientation, x, y, &ax, &ay, panelWidth, panelHeight);
@@ -1637,6 +1648,7 @@ void GfxRenderer::clearScreen(const uint8_t color) const {
     return;
   }
   if (!hasFrameBuffer()) return;
+  waitRefreshComplete();
   display.clearScreen(color);
 }
 
@@ -1675,6 +1687,7 @@ bool GfxRenderer::glyphIntersectsStrip(int x0, int y0, int x1, int y1) const {
 
 void GfxRenderer::invertScreen() const {
   if (!hasFrameBuffer()) return;
+  waitRefreshComplete();
   for (uint32_t i = 0; i < frameBufferSize; i++) {
     frameBuffer[i] = ~frameBuffer[i];
   }
@@ -1742,6 +1755,7 @@ size_t GfxRenderer::readFramebufferRegion(int x, int y, int w, int h, uint8_t* d
 
 void GfxRenderer::writeFramebufferRegion(int x, int y, int w, int h, const uint8_t* src) {
   if (src == nullptr || w <= 0 || h <= 0 || !frameBuffer) return;
+  waitRefreshComplete();
 
   const AlignedMemRect mem = screenRectToAlignedMemRect(orientation, x, y, w, h, panelWidth, panelHeight);
   if (!mem.valid) return;
@@ -2302,6 +2316,7 @@ void GfxRenderer::freeBwBufferChunks() {
  */
 bool GfxRenderer::storeBwBuffer() {
   if (!frameBuffer) return false;
+  waitRefreshComplete();
   for (size_t i = 0; i < bwBufferChunks.size(); i++) {
     // Check if any chunks are already allocated
     if (bwBufferChunks[i]) {
@@ -2337,6 +2352,7 @@ void GfxRenderer::restoreBwBuffer() {
     freeBwBufferChunks();
     return;
   }
+  waitRefreshComplete();
   bool missingChunks = false;
   for (const auto& bwBufferChunk : bwBufferChunks) {
     if (!bwBufferChunk) {
