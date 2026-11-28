@@ -1355,6 +1355,8 @@ Session**, **Pages to Paragraph**. Alongside them:
 - **Page Format** — `N/M`, `N left` or `Book %`. In a book that carries the printed page numbers the
   printed page follows it, `8/12 p.17`. On the X4 Pro, tapping the status bar band while reading
   cycles `N/M`, `N left`, `Book %` and hidden (tap the bottom edge while hidden to bring it back).
+  The cycle is kept for that book alone, follows **Touch Reader Controls**, and is off in
+  **Calm Mode**.
 - **Pages This Session** counts forward page turns in the open EPUB or TXT book and resets when
   the book closes.
 - **Pages to Paragraph** shows `>P.0` on most pages: the paragraph you are in ends before the
