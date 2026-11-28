@@ -285,12 +285,9 @@ void TxtReaderActivity::openSettingsPopup() {
       case Action::ResetSettings:
         askResetReaderSettings();
         break;
-      case Action::SearchInBook: {
-        MenuReturn::Scope backToPopup(
-            [](void* self, int) { static_cast<TxtReaderActivity*>(self)->openSettingsPopup(); }, this, 0);
+      case Action::SearchInBook:
         openBookSearch();
         break;
-      }
       case Action::DeleteBook:
         askDeleteBook();
         break;
