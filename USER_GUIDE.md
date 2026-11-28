@@ -514,6 +514,10 @@ with **Navigate** expanded otherwise.
 - **Toggle Bookmark** — drop or lift a bookmark on this page.
 - **Footnotes** — shown only in books that have them.
 - **Inspect Image** — shown when the current page holds an image; opens it edge-to-edge with no margins or status bar, rotating wide images 90 degrees. On the X4 Pro, long-pressing (or double-tapping when taps are unassigned) an image opens the viewer directly, and tapping or pressing Confirm toggles 2x zoom with drag or button panning.
+- **Search in Book** — case-insensitive streaming search across the open EPUB (starting from
+  the current chapter) or TXT book (via the TXT book menu). Selecting a match jumps directly
+  to it, and **Return** takes you back to where you searched from. Scanning runs sequentially
+  without cancellation and may take several seconds on large books.
 
 ### This Book
 

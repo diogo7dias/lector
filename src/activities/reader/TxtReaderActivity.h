@@ -81,7 +81,9 @@ class TxtReaderActivity final : public Activity {
   void openReaderSettings();
   void openReadingThemes();
   void askResetReaderSettings();
+  void openBookSearch();
   void askDeleteBook();
+  std::string lastSearchQuery;
   // Re-layout after a font or look change: rebuilds the page index against the new
   // look and lands on the page holding the byte the reader was showing before.
   void relayoutForFontChange();
