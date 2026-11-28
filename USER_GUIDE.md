@@ -321,7 +321,7 @@ books copied from a computer carry a real date, while books the device downloade
 | Type            | Opens as                                              |
 | --------------- | ----------------------------------------------------- |
 | `.epub`         | The full reader: chapters, footnotes, bookmarks, quotes |
-| `.txt`          | Plain-text reader                                     |
+| `.txt`          | Plain-text reader: per-book Text Settings, Reading Themes, justification |
 | `.xtc`          | XTC reader, the Xteink book format                    |
 | `.bmp`, `.png`, `.jpg` | Image viewer                                   |
 | `.pxc`          | Image viewer for the packed wallpaper format          |
@@ -456,14 +456,16 @@ Press **Confirm** while reading. The menu is one list of five tabs: **Look**, **
 **Book**, **Sleep Screen** and **Device**. Each tab is a heading with a plus at its right edge
 and the number of rows it holds. Moving onto a heading opens it (the plus turns to a minus)
 and closes the one that was open. **Back** closes the open tab; a second **Back** leaves the
-menu. Rows that do not apply to the open book are not shown at all.
+menu. From the tab the menu opened on, one **Back** leaves the menu. Rows that do not apply to
+the open book are not shown at all.
 
-The menu opens on **Sleep Screen**. That tab appears alongside the others while the lock
-screen has a wallpaper to act on; on nights it has none, the menu opens on **Navigate**.
+The menu opens with **Sleep Screen** expanded when the lock screen has a wallpaper to act on, or
+with **Navigate** expanded otherwise.
 
 ### Navigate
 
-- **Select Chapter** — the table of contents. Chapters the book lists but cannot actually
+- **Select Chapter** — the table of contents, with the current chapter marked (`>`) and each
+  chapter's book percentage right-aligned. Chapters the book lists but cannot actually
   open are left out, so every row here goes somewhere.
 - **Go to %** — jump by percentage. The front buttons move it by 1, the side buttons by 10.
   On a touch screen a number pad sits under the slider: type the number (4, 7 for 47%),
@@ -474,10 +476,11 @@ screen has a wallpaper to act on; on nights it has none, the menu opens on **Nav
   as `N/M` in the prompt). Entering a page that does not exist shows **Page not found**; Return
   takes you back.
 - **Return** — go back to where you were before selecting a chapter, jumping by percentage,
-  or opening a bookmark. Keeps the last eight jump origins during this reading session;
-  ordinary page turns do not add entries. Shown only while there is somewhere to return to.
-  Changing text size still returns to the same passage. Leaving the book (including sleep)
-  clears this history; the Back button and footnote returns keep their usual behavior.
+  or opening a bookmark. Keeps the last eight jump origins and survives sleep and reopening
+  the book; ordinary page turns do not add entries. Shown only while there is somewhere to
+  return to, and also bindable to a button in **Settings > Controls > Buttons**.
+  Changing text size still returns to the same passage; the Back button and footnote returns
+  keep their usual behavior.
 - **Forward** — after a Return, go back to the page you returned from. Shown only after a
   Return. A new jump (chapter, percentage, bookmark) clears it.
 - **Go to Paragraph** — jump by paragraph number, shown only while paragraph numbering is on.
@@ -618,6 +621,7 @@ With BookOrbit as the KOReader sync server, quotes also travel to BookOrbit as h
 | Quick Resume   | The page you were on stays on the screen with a small moon in the bottom-left corner, and waking puts the same page back. Nothing is cleared or redrawn at lock, so it is the fastest face; a copy of the screen is kept on the card in `.crosspoint`. |
 | Transparent    | A picture with see-through parts (an overlay) drawn over the page you were on. See Overlay files below. With no overlay on the card, the white crow and "Lector" screen. |
 | Cover + Transparent | The same overlay drawn over the open book's cover. With no cover, over a blank page; with no overlay, the plain cover. |
+| Quote          | A quote of the day drawn from `/My Clippings.txt`, typeset in the reading font with the book title and author. Changes once per day when the clock is set (random otherwise). Falls back to Cover, or the Lector face, when `/My Clippings.txt` is empty. |
 | None           | An empty white screen. Drawn by the firmware, no SD file. |
 
 Custom is the default. Inactivity uses your selected sleep screen.
@@ -693,8 +697,10 @@ and edits Wi-Fi networks and OPDS servers at `http://<device-ip>/settings`. It a
 **WebDAV**, so the card can be mounted as a network drive.
 
 The home page shows battery charge, free card space, and the books you have in progress.
-The file manager can zip several selected files into one download, and **Fetch from URL**
-hands the reader a link so it downloads the file itself instead of you uploading it.
+The file manager can zip several selected files into one download, **Fetch from URL**
+hands the reader a link so it downloads the file itself instead of you uploading it, and
+**Send Article** turns pasted plain text, Markdown, or HTML into a single-chapter EPUB3 in the
+browser and uploads it to `/articles/`.
 
 An upload that is cut off part way through does not have to start again. What arrived is kept
 beside the finished books under a `.part` name, which the library ignores, and uploading the
@@ -1148,7 +1154,7 @@ belongs to, so the rows here appear in the same order as on the device.
 
 **Sleep screen**
 
-- **Sleep Screen** — Dark, Light, Custom, Cover, Cover + Custom, Quick Resume, Transparent, Cover + Transparent, None. See [section 8](#8-sleep-screen-and-wallpapers).
+- **Sleep Screen** — Dark, Light, Custom, Cover, Cover + Custom, Quick Resume, Transparent, Cover + Transparent, Quote, None. See [section 8](#8-sleep-screen-and-wallpapers).
 - **Fast Unlock** — shorter recovery-chord wait at wake, and the page painted over the sleep screen in one pass. Off if a wake lands in the recovery picker by itself or the wallpaper ghosts into the first page.
 - **Sleep Footer Text** — your own line of text on the sleep screen.
 
@@ -1182,13 +1188,12 @@ default 30; a brightness above it is brought down), **Restore on Wake** (on by d
 **Light On Until** times (20:00 and 07:00 by default, in quarter-hour steps).
 
 In a book the quick panel also has **Calm Mode**, **Align Left** and **Justify**, which set the
-book's paragraph alignment (for that EPUB alone; in a TXT book, for every TXT book), and
-**Paragraph Spacing**, which turns the extra space between an EPUB's paragraphs on or off for
-that book. **Calm Mode** (off by default; also bindable to a button in **Settings > Controls >
-Buttons**) hides the status bar, the hidden-bar progress bar, the low-battery notice (until the
-critical 5% floor) and the centre-tap reader menu; a bottom-edge swipe up and **Confirm** still
-open the menu. Turning it off restores your exact previous setup without modifying saved status
-bar settings or Reading Themes.
+book's paragraph alignment for that book alone, and **Paragraph Spacing**, which turns the extra
+space between an EPUB's paragraphs on or off for that book. **Calm Mode** (off by default; also
+bindable to a button in **Settings > Controls > Buttons**) hides the status bar, the hidden-bar
+progress bar, the low-battery notice (until the critical 5% floor) and the centre-tap reader menu;
+a bottom-edge swipe up and **Confirm** still open the menu. Turning it off restores your exact
+previous setup without modifying saved status bar settings or Reading Themes.
 
 **Screen**
 
@@ -1233,6 +1238,10 @@ The other numbers in Settings, such as Time to Sleep, open their own slider scre
 - **Font** — ChareInk, plus any SD card families; opens a full-screen picker.
 - **Size** — the sizes the chosen font has: 12, 14 and 16 pt for ChareInk, whatever is installed for
   an SD card family.
+- **Ink Weight** — finer font weight in five steps, from -2 (lighter) to +2 (darker); 0 is the font
+  as designed (default). On the X4 Pro, TrueType and OpenType fonts shift their rasterizer coverage
+  threshold; built-in and `.cpfont` fonts adjust their 2-bit ink levels before Paperback Look. Changing
+  it repaints immediately without re-paginating the book.
 - **Line Spacing** — 80% to 175%. Full text pages automatically share leftover vertical space above
   and below the text, inside your margins and status bar. Short pages stay at the top;
   EPUB pages with images, rules or ruby keep their layout. This balances line boxes
@@ -1277,11 +1286,18 @@ The other numbers in Settings, such as Time to Sleep, open their own slider scre
   reader's own settings always win. Footnote and cross-reference links are always underlined, and
   kerning and ligatures are always on.
 
-Pages always end full: no line moves to the next page to keep a paragraph's first or last line
+By default pages end full: no line moves to the next page to keep a paragraph's first or last line
 or a heading from sitting alone at a page edge. Page breaks the book asks for still apply. Tables size each column to its content.
+A table too wide for the page sets its cell text one size smaller, a cell that spans columns
+stays in the grid, and a header row gets a heavier rule under it. A table keeps its grid up to
+4 columns (6 on the X4 Pro); wider ones list their cells one under another.
 Small pictures in the text (icons, symbols drawn as images, up to two lines tall) stay inside
 the line; larger ones get their own centred block, and a small picture alone in its paragraph
 is centred.
+- **Keep Headings** — off by default. When on, a heading never sits stranded at the bottom of a
+  page (it moves to the next page with the text that follows it), and paragraphs of four or more
+  lines avoid leaving a single orphan line at the bottom or a single widow line at the top of the
+  next page. Changing it re-paginates the book.
 - **Bionic Reading** — bolds the first part of each word as a fixation point.
 - **Word Spacing %** — sets the baseline gap between words, from 50% to 200% in steps of 25.
   100% keeps the original spacing. Justified lines still stretch to the right margin;
