@@ -34,6 +34,18 @@ void LibraryActivity::tabActionTrampoline(const freeink::ui::ActionEvent& event,
   self->switchTab(static_cast<LibraryTab>(event.value));
 }
 
+void LibraryActivity::rebuildGroups() {
+  groups.clear();
+  groupsDirty = false;
+  if (activeTab == LibraryTab::Books || bookCount == 0) return;
+  BusyBanner banner(renderer, tr(STR_LOADING));
+  library::LibraryIndexFile index;
+  if (index.open(library::libraryIndexPath())) {
+    const auto kind = activeTab == LibraryTab::Authors ? library::GroupKind::Authors : library::GroupKind::Series;
+    library::buildGroups(index, kind, groups, tabWatchdog, nullptr);
+  }
+}
+
 void LibraryActivity::switchTab(const LibraryTab tab) {
   if (tab == activeTab && activeGroup.empty()) return;
   {
@@ -41,22 +53,11 @@ void LibraryActivity::switchTab(const LibraryTab tab) {
     activeTab = tab;
     activeGroup.clear();
     groups.clear();
+    groupsDirty = (tab != LibraryTab::Books);
     searchQuery.clear();
     hits.clear();
     totalHits = 0;
-    if (tab == LibraryTab::Books) {
-      rebuildView();
-    } else {
-      viewOrder.clear();
-      viewActive = false;
-      BusyBanner banner(renderer, tr(STR_LOADING));
-      library::LibraryIndexFile index;
-      if (index.open(library::libraryIndexPath())) {
-        const auto kind = tab == LibraryTab::Authors ? library::GroupKind::Authors : library::GroupKind::Series;
-        library::buildGroups(index, kind, groups, tabWatchdog, nullptr);
-      }
-      recount();
-    }
+    rebuildView();
     nav.reset();
   }
   requestUpdate();
@@ -67,15 +68,8 @@ void LibraryActivity::openGroup(const int groupIndex) {
   {
     RenderLock lock(*this);
     groupReturnRow = groupIndex;
-    activeGroup = groups[static_cast<size_t>(groupIndex)].name;
-    viewOrder.clear();
-    viewActive = true;
-    library::LibraryIndexFile index;
-    if (index.open(library::libraryIndexPath())) {
-      const auto kind = activeTab == LibraryTab::Authors ? library::GroupKind::Authors : library::GroupKind::Series;
-      library::collectBooksInGroup(index, kind, activeGroup, viewOrder, tabWatchdog, nullptr);
-    }
-    recount();
+    activeGroup = groups.nameAt(static_cast<size_t>(groupIndex));
+    rebuildView();
     nav.reset();
   }
   requestUpdate();
@@ -99,10 +93,10 @@ void LibraryActivity::buildGroupListScreen(UiScreen& screen) {
   rows.assign(static_cast<size_t>(shown), fui::ListItem{});
   for (int i = 0; i < shown; ++i) {
     const int idx = start + i;
-    const auto& g = groups[static_cast<size_t>(idx)];
     rows[i].actionValue = static_cast<int16_t>(idx);
-    rows[i].label = g.name.c_str();
-    snprintf(badges[i], sizeof(badges[i]), tr(STR_LIBRARY_COUNT), static_cast<int>(g.count));
+    rows[i].label = groups.nameAt(static_cast<size_t>(idx));
+    snprintf(badges[i], sizeof(badges[i]), tr(STR_LIBRARY_COUNT),
+             static_cast<int>(groups.countAt(static_cast<size_t>(idx))));
     rows[i].value = badges[i];
   }
   props.items = rows.data();

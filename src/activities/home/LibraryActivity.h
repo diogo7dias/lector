@@ -35,8 +35,9 @@ class LibraryActivity final : public UiListActivity {
   // Rows the list may show; loadWindow shortens it when the index reads short.
   int rowCount = 0;
   bool failed = false;
-  // The row to open on: a book's Back returns to the row that opened it.
+  // The row to open on: a book's Back returns to the row (and tab/group) that opened it.
   uint16_t startRow = 0;
+  bool restoreOrigin = false;
 
   static constexpr freeink::ui::ActionId ACTION_TAB = ACTION_USER;
 
@@ -45,7 +46,8 @@ class LibraryActivity final : public UiListActivity {
   bool viewActive = false;
 
   LibraryTab activeTab = LibraryTab::Books;
-  std::vector<library::GroupEntry> groups;
+  library::GroupList groups;
+  bool groupsDirty = false;
   std::string activeGroup;
   int groupReturnRow = 0;
 
@@ -62,7 +64,7 @@ class LibraryActivity final : public UiListActivity {
   library::ClixRecord records[WINDOW];
   std::vector<freeink::ui::ListItem> rows;
   mutable char counter[24] = "";
-  mutable char subHeaderText[48] = "";
+  mutable char subHeaderText[80] = "";
 
   OptionPopup bookActionPopup;
   hold_button::Tracker confirmHold;
@@ -81,6 +83,7 @@ class LibraryActivity final : public UiListActivity {
     if (searchActive()) return static_cast<int>(hits.size());
     return viewActive ? static_cast<int>(viewOrder.size()) : bookCount;
   }
+  // Index ordinal of the book on entry row `entry`.
   int ordinalAt(int entry) const {
     if (searchActive()) return hits.indexAt(static_cast<size_t>(entry));
     return viewActive ? viewOrder[static_cast<size_t>(entry)] : entry;
@@ -89,6 +92,7 @@ class LibraryActivity final : public UiListActivity {
 
   static void tabActionTrampoline(const freeink::ui::ActionEvent& event, void* user);
   void switchTab(LibraryTab tab);
+  void rebuildGroups();
   void openGroup(int groupIndex);
   void buildGroupListScreen(UiScreen& screen);
   void refreshIndex(bool force);
@@ -100,9 +104,11 @@ class LibraryActivity final : public UiListActivity {
   void confirmDelete(const std::string& fullPath);
 
  public:
-  explicit LibraryActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, uint16_t firstRow = 0)
+  explicit LibraryActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, uint16_t firstRow = 0,
+                           bool restoreFromReader = false)
       : UiListActivity(activity_name::kLibrary, renderer, mappedInput, /*wantsTouchLongPress=*/true),
-        startRow(firstRow) {}
+        startRow(firstRow),
+        restoreOrigin(restoreFromReader) {}
   void onEnter() override;
   void onExit() override;
   bool lightPanelAuxText(char* out, size_t length) const override;
