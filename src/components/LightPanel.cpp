@@ -12,7 +12,7 @@ void LightPanel::render(const GfxRenderer& renderer) const {  // NOLINT: caches 
   const int lineHeight = renderer.getLineHeight(banner::FONT_ID);
   layout_ = light_panel::forScreen(screenWidth, lineHeight, renderer.getLineHeight(UI_10_FONT_ID),
                                    Frontlight.hasColorTemperature(), context_.hasAux(), context_.actionCount,
-                                   Frontlight.present());
+                                   Frontlight.present(), context_.hasAux2());
 
   // Physical top crop (X4 crops ~9px, X3 none): the backing reaches the physical
   // edge while the rows sit below the crop, matching message popups.
@@ -35,6 +35,7 @@ void LightPanel::render(const GfxRenderer& renderer) const {  // NOLINT: caches 
   drawSliderRow(renderer, layout_.brightness, Sun24Icon, brightness_);
   if (layout_.hasWarmth) drawSliderRow(renderer, layout_.warmth, Thermometer24Icon, warmth_);
   if (layout_.hasAux) drawAuxRow(renderer, layout_.aux, context_.auxText);
+  if (layout_.hasAux2) drawAuxRow(renderer, layout_.aux2, context_.aux2Text);
 
   for (int i = 0; i < layout_.actionCount; ++i) {
     char fadeLabel[24];

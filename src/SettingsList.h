@@ -243,6 +243,7 @@ static_assert(clock_zones::UTC_INDEX == 17, "CrossPointSettings::clockTimezone d
   sleepScreenValues[CrossPointSettings::QUICK_RESUME] = StrId::STR_QUICK_RESUME;
   sleepScreenValues[CrossPointSettings::TRANSPARENT_CUSTOM] = StrId::STR_TRANSPARENT;
   sleepScreenValues[CrossPointSettings::COVER_TRANSPARENT] = StrId::STR_COVER_TRANSPARENT;
+  sleepScreenValues[CrossPointSettings::QUOTE] = StrId::STR_SLEEP_QUOTE;
 
   // One entry at a time, never a single braced initializer: a braced list materializes ALL
   // entries as one temporary array in this frame; at 86 entries that array alone was ~15.5 KB
@@ -456,6 +457,10 @@ static_assert(clock_zones::UTC_INDEX == 17, "CrossPointSettings::clockTimezone d
                            StrId::STR_CAT_READER)
            .withTextSettings());
 
+  emit(SettingInfo::Toggle(StrId::STR_KEEP_HEADINGS, &CrossPointSettings::keepHeadingsWithText, "keepHeadingsWithText",
+                           StrId::STR_CAT_READER)
+           .withTextSettings());
+
   emit(SettingInfo::Toggle(StrId::STR_DEBUG_BORDERS, &CrossPointSettings::debugBorders, "debugBorders",
                            StrId::STR_CAT_READER)
            .withTextSettings());
@@ -614,6 +619,16 @@ static_assert(clock_zones::UTC_INDEX == 17, "CrossPointSettings::clockTimezone d
   emit(SettingInfo::Enum(StrId::STR_OPDS_FILENAME_FORMAT, &CrossPointSettings::opdsFilenameFormat,
                          {StrId::STR_FMT_AUTHOR_TITLE, StrId::STR_FMT_TITLE_AUTHOR, StrId::STR_FMT_TITLE},
                          "opdsFilenameFormat"));
+
+  // Library sort and filter: cycled from the Quick Panel while in Library.
+  emit(SettingInfo::Enum(StrId::STR_SORT, &CrossPointSettings::librarySort,
+                         {StrId::STR_SORT_TITLE, StrId::STR_SORT_AUTHOR, StrId::STR_BOOK_ORDER_RECENTLY_ADDED,
+                          StrId::STR_BOOK_ORDER_LAST_READ},
+                         "librarySort"));
+  emit(SettingInfo::Enum(
+      StrId::STR_FILTER, &CrossPointSettings::libraryFilter,
+      {StrId::STR_FILTER_ALL, StrId::STR_FILTER_READING, StrId::STR_FILTER_UNREAD, StrId::STR_FILTER_READ},
+      "libraryFilter"));
 
   // --- KOReader Sync (web-only, uses KOReaderCredentialStore) ---
   emit(SettingInfo::DynamicString(

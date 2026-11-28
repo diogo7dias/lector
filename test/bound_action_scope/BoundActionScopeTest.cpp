@@ -84,7 +84,12 @@ TEST(BoundActionScope, CalmModeWorksAnywhereAndKeepsEnumOrder) {
   EXPECT_EQ(LP_MENU_CALM_MODE, LP_MENU_PREV_CHAPTER + 1);
 }
 
+TEST(BoundActionScope, ReturnRequiresOpenBookAndKeepsEnumOrder) {
+  EXPECT_FALSE(allowedOutsideBook(LP_MENU_RETURN));
+  EXPECT_EQ(LP_MENU_RETURN, LP_MENU_CALM_MODE + 1);
+}
+
 TEST(BoundActionScope, CandleFadeWorksAnywhereAndKeepsEnumOrder) {
   EXPECT_TRUE(allowedOutsideBook(LP_MENU_CANDLE_FADE));
-  EXPECT_EQ(LP_MENU_CANDLE_FADE, LP_MENU_CALM_MODE + 1);
+  EXPECT_EQ(LP_MENU_CANDLE_FADE, LP_MENU_RETURN + 1);
 }
