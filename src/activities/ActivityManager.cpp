@@ -509,7 +509,8 @@ void ActivityManager::goToReaderOrigin() {
     case CrossPointState::ReaderOrigin::Library:
       // As the only screen, so its Back goes Home onto the Library row, as it does when
       // Home opened it.
-      replaceActivity(std::make_unique<LibraryActivity>(renderer, mappedInput, APP_STATE.libraryRow));
+      replaceActivity(
+          std::make_unique<LibraryActivity>(renderer, mappedInput, APP_STATE.libraryRow, /*restoreOrigin=*/true));
       return;
     default:
       goHome();
