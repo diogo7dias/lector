@@ -60,14 +60,21 @@ and the side buttons can be swapped or disabled with **Side Button Layout (reade
 **Settings > Controls > Touch Reader Controls** switches touch page turning on or off. With it
 on, **Next Page** and **Previous Page** each take their own gesture: Tap & Swipe, Tap Only,
 Swipe Only (the default), Inverted Tap or Disabled. A swipe to the left goes on, a swipe to the
-right goes back. Taps turn from the outer thirds of the page, or from the whole page when only
-one direction accepts taps; the centre of the page opens the reader menu. Inverted Tap on either
-direction swaps the two sides. In a right-to-left EPUB (language Hebrew, Arabic or Persian) the swipes and
-the tap sides run the other way. Older settings files carry over: the old Tap, Swipe and
-Inverted Tap become the matching gesture for both directions.
+right goes back. **Tap Zone Layout** chooses how taps split the page, with no dead zones:
+Right-handed 25/75 (left 25% previous, right 75% next, the default), Left-handed 75/25 (left 75%
+next, right 25% previous), Top/Bottom (top half previous, bottom half next) or Equal Thirds (left
+third previous, middle third menu, right third next). When only one direction accepts taps, it gets
+the whole page outside the centre menu zone. Inverted Tap on either direction swaps the two sides.
+In a right-to-left EPUB (language Hebrew, Arabic or Persian) the swipes and the tap sides run the
+other way. Older settings files carry over: the old Tap, Swipe and Inverted Tap become the matching
+gesture for both directions.
 
 **Show Reader Menu** (Settings > Controls) turns the centre tap **Tap** or **Off**. Inside a
-book, a swipe up from the bottom edge always opens the reader menu.
+book, a swipe up from the bottom edge always opens the reader menu. On devices with a frontlight
+and touch screen (such as the X4 Pro), a vertical drag inside the outer 12% strips while reading
+adjusts the light live without opening the Light Panel or flashing the screen: slide up or down on
+the left edge for brightness, or on the right edge for warmth. The new level is saved once you lift
+your finger.
 
 ### Tapping, on a device with a touch screen
 
@@ -240,7 +247,12 @@ name. Books in any folder are listed, wherever they are filed (`/recents` and `/
 not the folders Lector keeps for itself (`/sleep`, `/fonts` and the like) or hidden files.
 
 Open the **Quick Panel** while in Library to change **Sort** (**Title**, **Author**, **Recently
-Added** or **Last Read**) and **Filter** (**All**, **Reading**, **Unread** or **Read**). Hold
+Added** or **Last Read**) and **Filter** (**All**, **Reading**, **Unread** or **Read**). Use the
+**Books | Authors | Series** switcher at the bottom of Library (tap a tab on touch devices, or press
+**Left** / **Right** from the top row or an Authors/Series list on button-only devices) to browse by
+author or by EPUB series (`calibre:series` / `series_index` and EPUB3 `belongs-to-collection` /
+`group-position`), sorted in reading order with `#N` numbers. When finishing a book in a series, the
+end-of-book screen suggests the next book in the series first. Hold
 **Confirm** on a book (on the X4 Pro, press and hold the row) for **Book Info** (EPUB only),
 **Mark Read** or **Mark Unread**, and **Delete**.
 
@@ -853,6 +865,12 @@ server picker, whose last row, **Add Server**, adds another. Back goes up one le
 for a second and let go to leave the catalog for Home. Where downloads land (**Download folder**)
 and how they are named (**Filename format**: Author - Title, Title - Author, or Title) are set
 from the OPDS screens and the web interface, not from the on-device Settings menu.
+
+Books already in the download folder carry an **[On card]** tag in the list. Opening a book entry
+shows a detail screen with its author, synopsis (when the feed provides one), and two actions:
+**Download** (stays in the catalog; replaces an existing file atomically once complete) and
+**Download & Read** (restarts into the reader once the download finishes). In addition to EPUB,
+catalogs that serve `.txt`, `.xtc`, or `.xtch` acquisition links are supported.
 
 Catalogs can also be managed from the web interface at `http://<device-ip>/settings`.
 

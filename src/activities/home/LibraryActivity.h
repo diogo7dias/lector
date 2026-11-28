@@ -1,12 +1,14 @@
 #pragma once
 
 #include <LibraryFormat.h>
+#include <LibraryGroups.h>
 
 #include <string>
 #include <vector>
 
 #include "activities/UiListActivity.h"
 #include "activities/home/LibrarySearch.h"
+#include "activities/home/LibraryTabBar.h"
 #include "components/OptionPopup.h"
 #include "util/HoldButtonPolicy.h"
 
@@ -33,13 +35,21 @@ class LibraryActivity final : public UiListActivity {
   // Rows the list may show; loadWindow shortens it when the index reads short.
   int rowCount = 0;
   bool failed = false;
-  // The row to open on: a book's Back returns to the row that opened it.
+  // The row to open on: a book's Back returns to the row (and tab/group) that opened it.
   uint16_t startRow = 0;
+  bool restoreOrigin = false;
 
-  // Ordered ordinals into the CLX v2 index when sort != Title or filter != All.
-  // Empty for default (Title + All), costing zero extra RAM.
+  static constexpr freeink::ui::ActionId ACTION_TAB = ACTION_USER;
+
+  // Ordered ordinals into the CLX v2 index when sort != Title, filter != All, or inside a group.
   std::vector<uint16_t> viewOrder;
   bool viewActive = false;
+
+  LibraryTab activeTab = LibraryTab::Books;
+  library::GroupList groups;
+  bool groupsDirty = false;
+  std::string activeGroup;
+  int groupReturnRow = 0;
 
   std::string searchQuery;
   librarysearch::TopMatches<MAX_HITS> hits;
@@ -50,21 +60,26 @@ class LibraryActivity final : public UiListActivity {
 
   std::string titles[WINDOW];
   std::string authors[WINDOW];
-  char badges[WINDOW][12] = {};
+  char badges[WINDOW][16] = {};
   library::ClixRecord records[WINDOW];
   std::vector<freeink::ui::ListItem> rows;
   mutable char counter[24] = "";
-  mutable char subHeaderText[48] = "";
+  mutable char subHeaderText[80] = "";
 
   OptionPopup bookActionPopup;
   hold_button::Tracker confirmHold;
 
   library::LibrarySort activeSort() const;
   library::LibraryFilter activeFilter() const;
-  bool searchActive() const { return !searchQuery.empty(); }
-  // Search row, then Clear search while a query is set.
-  int headerRows() const { return bookCount == 0 ? 0 : (searchActive() ? 2 : 1); }
+  bool showingGroups() const { return activeTab != LibraryTab::Books && activeGroup.empty(); }
+  bool inGroupDetail() const { return activeTab != LibraryTab::Books && !activeGroup.empty(); }
+  bool searchActive() const { return activeTab == LibraryTab::Books && !searchQuery.empty(); }
+  int headerRows() const {
+    if (bookCount == 0 || activeTab != LibraryTab::Books) return 0;
+    return searchActive() ? 2 : 1;
+  }
   int entryCount() const {
+    if (showingGroups()) return static_cast<int>(groups.size());
     if (searchActive()) return static_cast<int>(hits.size());
     return viewActive ? static_cast<int>(viewOrder.size()) : bookCount;
   }
@@ -75,6 +90,11 @@ class LibraryActivity final : public UiListActivity {
   }
   void recount() { rowCount = headerRows() + entryCount(); }
 
+  static void tabActionTrampoline(const freeink::ui::ActionEvent& event, void* user);
+  void switchTab(LibraryTab tab);
+  void rebuildGroups();
+  void openGroup(int groupIndex);
+  void buildGroupListScreen(UiScreen& screen);
   void refreshIndex(bool force);
   void rebuildView();
   // Reads `wanted` entries from entry row `first` into titles/authors/records.
@@ -84,9 +104,11 @@ class LibraryActivity final : public UiListActivity {
   void confirmDelete(const std::string& fullPath);
 
  public:
-  explicit LibraryActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, uint16_t firstRow = 0)
+  explicit LibraryActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, uint16_t firstRow = 0,
+                           bool restoreFromReader = false)
       : UiListActivity(activity_name::kLibrary, renderer, mappedInput, /*wantsTouchLongPress=*/true),
-        startRow(firstRow) {}
+        startRow(firstRow),
+        restoreOrigin(restoreFromReader) {}
   void onEnter() override;
   void onExit() override;
   bool lightPanelAuxText(char* out, size_t length) const override;

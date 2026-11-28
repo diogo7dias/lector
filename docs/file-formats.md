@@ -257,10 +257,11 @@ Little-endian, packed. Each section starts on a 512-byte boundary.
 |---|---|---|
 | header | 0 | 64 bytes, padded to 512 |
 | records | 512 | `bookCount` x 32 bytes, in title order |
-| names | `nameStart` | per record, in the same order: title, author, path (no terminators) |
+| names | `nameStart` | per record, in the same order: title, author, path, series (no terminators) |
 
 Header (64 bytes): `char magic[4]`, `u8 formatVersion` (2), `u8 flags` (bit 0: more books on the
-card than fit, so the list stops at the cap), `u16 bookCount`, `u32 recordStart` (512),
+card than fit, so the list stops at the cap; bit 1: built from filenames only; bit 2:
+`CLIX_FLAG_HAS_SERIES`, records carry series name and index), `u16 bookCount`, `u32 recordStart` (512),
 `u32 nameStart` (`recordStart + 32 * bookCount`, rounded up to 512), `u32 nameLen`,
 `u32 selfSize` (`nameStart + nameLen`; must equal the real file size, so a cut file is
 rejected), `u8 reserved[40]`.
@@ -269,10 +270,11 @@ Record (32 bytes): `u64 pathHash` (FNV-1a 64 of the path), `u32 nameOff` (from `
 `u32 fileSize`, `u32 modified` (FAT date << 16 | FAT time, 0 when the card gives none),
 `u8 titleLen`, `u8 authorLen`, `u8 pathLen`, `u8 percent` (reading progress 0 to 100, 255 when
 never opened), `u32 readOrder` (the reading-session counter at the last exit, 0 when unknown),
-`u8 reserved[4]`. A book's title, author and
-path are the `titleLen`, `authorLen` and `pathLen` bytes at `nameStart + nameOff`. Bounds: title
-128, author 96, path 255 bytes; a record whose text leaves the names section or exceeds
-these is refused when read.
+`u16 seriesIndexX10` (tenths-encoded series position, e.g. 10 = `#1`, 15 = `#1.5`, 0 when unset),
+`u8 seriesLen` (length of the series string following the path), `u8 reserved`. A book's title,
+author, path and series are the `titleLen`, `authorLen`, `pathLen` and `seriesLen` bytes at
+`nameStart + nameOff`. Bounds: title 128, author 96, path 255, series 96 bytes; a record whose text
+leaves the names section or exceeds these is refused when read.
 
 Row `k` is at `512 + 32k`, so a page of rows is one read of the records and one small read per
 row for its text; nothing is loaded whole. The sort key is the title lower-cased in ASCII
@@ -284,9 +286,9 @@ under Lector's own root folders (`fonts`, `dictionaries`, `plugins`, `sleep`, `s
 `sleep-overlay`, `stats`, `perf`). At most 6 folders deep. The build writes
 `lector-library.idx.part`, then removes the old index and renames the part into place: a reset
 leaves the previous index, or none between those two steps, never a half-written one under the
-final name. `lector-library.stage` is the staging file (512 bytes per book) and is deleted
-afterwards. A book keeps the title and author of the previous index when its path, size and
-modification time are unchanged.
+final name. `lector-library.stage` is the staging file (608 bytes per book) and is deleted
+afterwards. A book keeps the title, author and series of the previous index when its path, size
+and modification time are unchanged (and the previous index carries `CLIX_FLAG_HAS_SERIES`).
 
 `percent` and `readOrder` come from each book's `percent.bin` at build time. Leaving a book, and
 Mark Read or Mark Unread, rewrite that one 32-byte record in place (a record never crosses a
