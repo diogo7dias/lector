@@ -89,6 +89,7 @@ class HalGPIO {
   void suppressTouchContact();
   // Touch controller sleep (GT911 only; see InputManager::setTouchAsleep).
   void setTouchAsleep(bool asleep);
+  bool isTouchAsleep() const;
   bool isTouchHeldAt(float& nx, float& ny) const;
   // Exactly two contacts down (GT911 only): both positions, normalized like isTouchHeldAt.
   bool getTwoTouchContacts(float& nx1, float& ny1, float& nx2, float& ny2) const;
@@ -115,6 +116,11 @@ class HalGPIO {
   using WakeupReason = wake_classify::WakeupReason;
 
   WakeupReason getWakeupReason() const;
+
+  // True when begin() ran the live display-bus controller probe (cold boot),
+  // which pulses EPD RST and wakes the panel controller. False when the verdict
+  // was restored from RTC memory across deep sleep.
+  bool wasDisplayProbed() const;
 
   // Button indices
   static constexpr uint8_t BTN_BACK = 0;
