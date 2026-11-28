@@ -48,6 +48,7 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
   // its own SD pass after the scope ends.
   renderStatusBar();
   scope.endScanAndPrewarm();
+  computeFootnoteBoxes(*page, orientedMarginLeft, orientedMarginTop, fontId);
   const auto tPrewarm = millis();
 
   // Images: Display (B/W) or Night mode (inverted display skips the hardware grayscale pass):
