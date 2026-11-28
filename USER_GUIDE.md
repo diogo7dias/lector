@@ -210,9 +210,15 @@ The Home screen is the entry point. It lists the books you have been reading, an
 
 **Settings > Controls > Home Back Button** decides what **Back** does here: nothing, resume
 the current book, or open **Sortes**.
-Resume remains the default. Sortes opens a randomly chosen finished EPUB at a random page:
-a book counts as finished when its saved library badge is 100% (Read), wherever it is filed.
-The footer says **No read books** and does nothing when none qualify.
+Resume remains the default. Pressing **Back** with Sortes enabled opens a three-mode picker,
+drawing books in a single sequential read from the CLX v2 library index when present:
+
+- **Classic** — opens a randomly chosen finished EPUB (100% / Read) at a random page, leaving
+  saved reading position, Read status, filing and recents untouched.
+- **Unread Roulette** — draws a random unread book and shows its title, author, and synopsis with
+  **Start** and **Roll Again** actions.
+- **Flashback** — draws a random saved quote from `/My Clippings.txt` with **Jump to Book** (when
+  the book is on the card) and **Roll Again**.
 
 Back or sleep ends the visit. Sortes leaves the saved reading position, Read status, filing
 and recents untouched. Quotes and bookmarks can still be saved deliberately, and the reader
@@ -321,6 +327,7 @@ books copied from a computer carry a real date, while books the device downloade
 | --------------- | ----------------------------------------------------- |
 | `.epub`         | The full reader: chapters, footnotes, bookmarks, quotes |
 | `.txt`          | Plain-text reader: per-book Text Settings, Reading Themes, justification |
+| `.md`           | Markdown reader: headings (`#`, `##`) as TOC, bold/italic, quotes, lists, fenced and inline code, links |
 | `.xtc`          | XTC reader, the Xteink book format                    |
 | `.bmp`, `.png`, `.jpg` | Image viewer                                   |
 | `.pxc`          | Image viewer for the packed wallpaper format          |
@@ -486,6 +493,7 @@ with **Navigate** expanded otherwise.
 - **Bookmarks** — the list, shown once the book has one.
 - **Toggle Bookmark** — drop or lift a bookmark on this page.
 - **Footnotes** — shown only in books that have them.
+- **Inspect Image** — shown when the current page holds an image; opens it edge-to-edge with no margins or status bar, rotating wide images 90 degrees. On the X4 Pro, long-pressing (or double-tapping when taps are unassigned) an image opens the viewer directly, and tapping or pressing Confirm toggles 2x zoom with drag or button panning.
 
 ### This Book
 
@@ -580,29 +588,33 @@ Bookmarks are stored as JSON under `/.crosspoint/bookmarks`.
 
 **Grab Quote** saves a passage from the current page. Quotes for a book live beside it on the
 card as a plain-text sidecar named after the book, for example `Book_QUOTES.txt`, with the
-chapter and anchor recorded next to each quote. **View Quotes** reads them back on the
-device.
+chapter, anchor and optional `> note` line recorded next to each quote. **View Quotes** reads
+them back on the device; tap a quote (or press **Confirm**) to jump straight to it in the book,
+with **Return** taking you back where you were reading.
 
 On a touch screen, select a passage with your finger:
 
 1. Hold a word for half a second, then drag without lifting. The highlight follows the
    finger. Lift without dragging and the word is looked up instead.
 2. To change the selection, touch near its first or last word and drag that end.
-3. Tap **Save** to keep the passage as a quote, or **Look Up** to look the whole phrase up in
-   the dictionary. **Cancel** returns to the page.
+3. Tap **Save** to keep the passage as a quote, **Note** to attach a note (up to 240 characters)
+   and save both, or **Look Up** to look the whole phrase up in the dictionary. **Cancel**
+   returns to the page.
 
 Up and Down still move the end of the selection, onto the next page if needed. Inside
-**Grab Quote**, touching a word starts a selection the same way, no hold needed. Look Up
+**Grab Quote**, touching a word starts a selection the same way, no hold needed; with buttons
+alone, hold **Confirm** on the selected end to attach a note instead of a plain save. Look Up
 appears only when a dictionary is set.
 
 Every saved quote is also added to `My Clippings.txt` at the root of the card, in the Kindle
 layout that Readwise, Calibre and most clipping tools import: book title and author, page,
-chapter, the time it was saved (when the device knows the time), then the passage. Deleting
-a quote in **View Quotes** removes it from the book's quotes file only; `My Clippings.txt`
-keeps everything ever saved, so trim it on a computer if you need to.
+chapter, the time it was saved (when the device knows the time), then the passage (followed by a
+matching `- Your Note` entry when a note was attached). Deleting a quote in **View Quotes**
+removes it from the book's quotes file only; `My Clippings.txt` keeps everything ever saved, so
+trim it on a computer if you need to.
 
-With BookOrbit as the KOReader sync server, quotes also travel to BookOrbit as highlights
-(see **BookOrbit** under KOReader Sync).
+With BookOrbit as the KOReader sync server, quotes and their notes also travel to BookOrbit as
+highlights (see **BookOrbit** under KOReader Sync).
 
 ---
 
@@ -1113,14 +1125,18 @@ choices:
 ### Dictionaries
 
 Lector reads StarDict dictionaries from `/dictionaries/<name>/` on the card. Pick one in
-**Settings > Reader > Dictionary**; the row only appears once a dictionary folder exists.
+**Settings > Reader > Dictionary**; the row only appears once a dictionary folder exists. When
+two or more dictionaries are installed, **Search Fallback Dictionaries** lets a lookup that
+misses in your primary dictionary try the remaining folders in turn automatically.
 
 Look a word up from the in-book menu's **Look Up** row, or bind a hold to **Dictionary** in
 **Settings > Controls**. On a touch screen, hold the word itself for half a second and lift:
 its definition opens straight away, and Back returns to the page. To look up a phrase, hold
 its first word, drag to its last, and tap **Look Up** (see **Quotes**). A long definition turns pages
 with the same taps and side swipes as a book page, under **Touch Reader Controls**. A word with several entries in
-the dictionary shows all of them, each under its own headword. Setup and usage
+the dictionary shows all of them, each under its own headword. Press **Save Word** (Confirm) on
+a definition to append `word`, `headword`, `snippet`, `book` and `date` as a tab-separated row
+to `/vocabulary.tsv` at the root of the card for Anki import. Setup and usage
 are covered in [docs/dictionary.md](./docs/dictionary.md).
 
 ---
@@ -1178,13 +1194,21 @@ step a row or move along the grid, and **Confirm** runs the highlighted button.
 
 **Frontlight** (boards with a frontlight)
 
-The frontlight has no rows in Settings. The quick panel adds its rows on these boards: on or
-off, brightness and warmth. **Toggle Frontlight**, a
-button action, flips it without opening the panel. The other frontlight options live on the web
-settings page only: **Max Brightness** (the top of the panel's brightness track, 10 to 100,
-default 30; a brightness above it is brought down), **Restore on Wake** (on by default), and **Light Schedule**
-(at each wake inside the set hours the light comes on by itself) with its **Light On From** and
-**Light On Until** times (20:00 and 07:00 by default, in quarter-hour steps).
+The quick panel holds on/off, brightness, and warmth, and **Toggle Frontlight** flips the light
+from a button without opening the panel. Day reading and **Night mode** each remember their own
+brightness and warmth pair. On the X4 Pro (warm/cold LEDs with clock):
+
+- **Settings > Display > Frontlight** exposes **Light Schedule** (off by default), **Light On
+  From** (default 20:00), and **Light On Until** (default 07:00) directly on the device in
+  quarter-hour steps. When enabled, warmth interpolates toward warm amber across the sunset window
+  lazily on page turns, with no background wakeups.
+- **Candle Fade** in the Quick Panel gradually dims brightness to zero while warming the light
+  over 25 minutes; tapping it again or moving a slider cancels the fade. Fade state lives in RAM
+  only, so putting the device to sleep mid-fade wakes with the saved brightness.
+- Night Mode keeps its own frontlight brightness and warmth pair, seeded from your day values the
+  first time you adjust the light while Night Mode is active.
+- **Max Brightness** (10 to 100, default 30) and **Restore on Wake** (on by default) remain on the
+  web settings page.
 
 In a book the quick panel also has **Calm Mode**, **Align Left** and **Justify**, which set the
 book's paragraph alignment for that book alone, and **Paragraph Spacing**, which turns the extra
@@ -1335,6 +1359,7 @@ is centred.
   accents, and it does not change where the text sits, so pages keep their layout. Text
   Settings' preview and the quote and word selection screens show the page without it.
 - **Night mode** — inverts the screen.
+- **Night Mode Images** *(shown while Night mode is on)* — **Normal Polarity** (default) dithers images cleanly in black and white and keeps photos in their natural polarity while night mode is on; **Invert** lets them invert with the page, which suits white-background diagrams.
 - **Reader Menu Style** — **List** (the tabbed menu, the default) or **Toolbar**, see
   [section 6](#6-the-in-book-menu).
 - **Customise Status Bar** — see below.
@@ -1344,9 +1369,10 @@ is centred.
 - **All Bookmarks** — every book's bookmarks in one list, book by book. Pick one to open
   that book at it.
 
-**Customise Status Bar** places each element in one of six slots (top left, top centre, top
-right, bottom left, bottom centre, bottom right) or turns it off: **Battery**, **Clock**,
-**Chapter Title**, **Book Title**, **Page in Chapter**, **Book %**, **Chapter %**, **Chapter Number**, **Pages This
+**Customise Status Bar** shows a live preview of your top and bottom bars above the list, and
+places each element in one of six slots (top left, top centre, top right, bottom left, bottom
+centre, bottom right) or turns it off: **Battery**, **Clock**, **Chapter Title**, **Book Title**,
+**Author**, **Page in Chapter**, **Book %**, **Chapter %**, **Chapter Number**, **Pages This
 Session**, **Pages to Paragraph**. Alongside them:
 
 - **Chapter Title** and **Book Title** can go in different slots, for example the book on top
@@ -1354,8 +1380,15 @@ Session**, **Pages to Paragraph**. Alongside them:
   stack in the Chapter Title's slot: the book title on the first line, the chapter title on
   the line below. A book without chapters (TXT) shows
   its title in the Book Title slot, or in the Chapter Title slot when Book Title is off.
+- **Author** — shows the book's author metadata on EPUB books (clipped if it overflows its slot).
 - **Truncate Title** — off, a title wraps onto as many lines as it needs; on, it is cut short
   with `…`. A Book Title in a slot of its own is always one line.
+- **Font Size** — **10 pt**, **12 pt**, or **Reading Small** (a smaller size of the current
+  reading font).
+- **Divider** — **Off** or **Hairline** (a thin 1 px rule separating the top or bottom bar from
+  the page text).
+- **Hide Top on Chapter Start** — suppresses the top header (text, top progress bars, and top
+  divider) on the opening page of each chapter without changing pagination.
 - **Page Format** — `N/M` or `N left`. In a book that carries the printed page numbers the
   printed page follows it, `8/12 p.17`.
 - **Pages This Session** counts forward page turns in the open EPUB or TXT book and resets when

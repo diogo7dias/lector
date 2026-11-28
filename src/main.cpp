@@ -60,6 +60,7 @@
 #include "util/DoubleClickDetector.h"
 #include "util/LowBatteryPolicy.h"
 #include "util/ScreenshotUtil.h"
+#include "util/TouchSleepPolicy.h"
 
 GfxRenderer renderer(display);
 MappedInputManager mappedInputManager(gpio, renderer);
@@ -495,15 +496,19 @@ void setup() {
   // A clock that does not answer leaves the schedule out rather than guessing.
   bool scheduledOn = false;
   uint16_t nowMinutes = 0;
+  uint8_t bootWarmth = SETTINGS.activeFrontlightWarmth();
   if (SETTINGS.frontlightScheduleEnabled != 0 &&
       halClock.localMinutes(nowMinutes, SETTINGS.clockTimezone, SETTINGS.clockDst)) {
-    scheduledOn =
-        frontlight::insideSchedule(SETTINGS.frontlightScheduleOn * frontlight::SCHEDULE_STEP_MINUTES,
-                                   SETTINGS.frontlightScheduleOff * frontlight::SCHEDULE_STEP_MINUTES, nowMinutes);
+    const int onMin = SETTINGS.frontlightScheduleOn * frontlight::SCHEDULE_STEP_MINUTES;
+    const int offMin = SETTINGS.frontlightScheduleOff * frontlight::SCHEDULE_STEP_MINUTES;
+    scheduledOn = frontlight::insideSchedule(onMin, offMin, nowMinutes);
+    if (Frontlight.hasColorTemperature()) {
+      bootWarmth = frontlight::scheduledWarmth(onMin, offMin, nowMinutes, bootWarmth);
+    }
     LOG_INF("MAIN", "Light schedule: %02d:%02d local, %s", nowMinutes / 60, nowMinutes % 60,
             scheduledOn ? "inside" : "outside");
   }
-  Frontlight.begin(SETTINGS.frontlightBrightness, SETTINGS.frontlightWarmth,
+  Frontlight.begin(SETTINGS.activeFrontlightBrightness(), bootWarmth,
                    frontlight::restoreLightOnAtBoot({SETTINGS.frontlightOn != 0, SETTINGS.frontlightRestoreOnWake != 0,
                                                      isSilentReboot, restartBoot.lightOn, scheduledOn}));
 
@@ -865,10 +870,32 @@ void loop() {
     powerManager.setPowerSaving(false);  // Restore normal CPU frequency on user activity
   }
   // Any input wakes touch (only a button can, while it sleeps); the wake itself
-  // finishes over the next few polls.
+  // finishes over the next few polls. Allow Touch Sleep during Quick Lock unless
+  // a Home key gesture in the active context is bound to Quick Lock (the capacitive
+  // Home key is read through GT911). Cache the binding lookup on Quick Lock entry
+  // because context and bindings cannot change while Quick Locked.
   const unsigned long touchSleepMs = SETTINGS.touchSleepMs();
-  // Not while locked: the timer no longer tracks input, and the Home key may be what unlocks.
-  gpio.setTouchAsleep(!quickLocked && touchSleepMs > 0 && millis() - lastActivityTime >= touchSleepMs);
+  static bool wasQuickLocked = false;
+  static bool cachedHomeUnlocksQuickLock = false;
+  if (quickLocked && !wasQuickLocked) {
+    if (gpio.hasHomeKey()) {
+      const bool inBook = activityManager.isBookContext();
+      const auto homeBinding = [&](const uint8_t gesture) {
+        const uint8_t* binding = SETTINGS.buttonBinding(inBook, CrossPointSettings::BOUND_BTN_HOME, gesture);
+        return binding != nullptr ? *binding : CrossPointSettings::LP_MENU_DISABLED;
+      };
+      cachedHomeUnlocksQuickLock = touch_sleep_policy::homeKeyUnlocksQuickLock(
+          homeBinding(CrossPointSettings::BOUND_SINGLE), homeBinding(CrossPointSettings::BOUND_DOUBLE),
+          homeBinding(CrossPointSettings::BOUND_HOLD), CrossPointSettings::LP_MENU_QUICK_LOCK);
+    } else {
+      cachedHomeUnlocksQuickLock = false;
+    }
+  } else if (!quickLocked) {
+    cachedHomeUnlocksQuickLock = false;
+  }
+  wasQuickLocked = quickLocked;
+  gpio.setTouchAsleep(touch_sleep_policy::shouldSleepTouch(quickLocked, cachedHomeUnlocksQuickLock, touchSleepMs,
+                                                           static_cast<uint32_t>(millis() - lastActivityTime)));
 
   // Let wake continue as soon as its hold has been verified. The release can
   // arrive after setup, so consume that one input frame rather than making it
@@ -1129,6 +1156,24 @@ void loop() {
     if (idleMs >= HalPowerManager::IDLE_POWER_SAVING_MS) {
       // If we've been inactive for a while, increase the delay to save power
       powerManager.setPowerSaving(true);  // Lower CPU frequency after extended inactivity
+#if LECTOR_IDLE_LIGHT_SLEEP
+      // Opt-in (see HalPowerManager.h): one light-sleep slice, cut short at the next idle
+      // deadline. A slice that ran has waited already; a declined one polls as before.
+      uint32_t maxSliceMs = idle_sleep::SLICE_TOUCH_ASLEEP_MS;
+      const auto clampDeadline = [&](const unsigned long deadlineMs) {
+        if (deadlineMs > 0 && idleMs < deadlineMs) {
+          const unsigned long remaining = deadlineMs - idleMs;
+          if (remaining < maxSliceMs) maxSliceMs = static_cast<uint32_t>(remaining);
+        }
+      };
+      clampDeadline(HalPowerManager::IDLE_PANEL_POWER_OFF_MS);
+      clampDeadline(touchSleepMs);
+      clampDeadline(sleepTimeoutMs);
+      float touchX = 0.0f;
+      float touchY = 0.0f;
+      const bool touchHeld = gpio.isTouchHeldAt(touchX, touchY);
+      if (powerManager.idleLightSleepSlice(/*renderIdle=*/true, touchHeld, gpio.isTouchAsleep(), maxSliceMs)) return;
+#endif
       // Sleep in short slices and wake the poll as soon as a button contact closes.
       // InputManager commits a press only when two consecutive polls agree, so a
       // press shorter than one 50 ms sleep could land in a single sample and be lost.

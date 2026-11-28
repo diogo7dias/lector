@@ -21,7 +21,6 @@
 #include "PageJump.h"
 #include "QrDisplayActivity.h"
 #include "QuoteSelectActivity.h"
-#include "QuotesViewerActivity.h"
 #include "ReaderPresetMigration.h"
 #include "ReaderPresetStore.h"
 #include "ReaderPresetsActivity.h"
@@ -34,7 +33,6 @@
 #include "sleep/SleepPauseToggle.h"
 #include "util/BoundMenuLabels.h"
 #include "util/FavoriteImage.h"
-#include "util/QuoteText.h"
 #include "util/ReadingPercent.h"
 
 void EpubReaderActivity::openDictionaryWordSelect() {
@@ -53,10 +51,10 @@ void EpubReaderActivity::openDictionaryWordSelect() {
   pageMargins(orientedMarginTop, orientedMarginRight, orientedMarginBottom, orientedMarginLeft);
 
   // The page was laid out in this book's font (per-book prefs), so the word boxes must be too.
-  startActivityForResult(
-      std::make_unique<DictionaryWordSelectActivity>(renderer, mappedInput, std::move(page), orientedMarginLeft,
-                                                     orientedMarginTop, SETTINGS.getReaderFontId(prefs_)),
-      [this](const ActivityResult&) { requestUpdate(); });
+  startActivityForResult(std::make_unique<DictionaryWordSelectActivity>(
+                             renderer, mappedInput, std::move(page), orientedMarginLeft, orientedMarginTop,
+                             SETTINGS.getReaderFontId(prefs_), epub ? epub->getTitle() : std::string{}),
+                         [this](const ActivityResult&) { requestUpdate(); });
 }
 
 void EpubReaderActivity::openQuoteGrab(const int holdX, const int holdY) {
@@ -314,17 +312,6 @@ void EpubReaderActivity::openParagraphEntry() {
             }
           }
         }
-        requestUpdate();
-      });
-}
-
-void EpubReaderActivity::openQuotesViewer() {
-  // The row only appears when the sidecar exists, so the viewer opens straight
-  // onto the file Grab Quote wrote.
-  startActivityForResult(
-      std::make_unique<QuotesViewerActivity>(renderer, mappedInput, quote_text::quotesFilePathFor(epub->getPath())),
-      [this](const ActivityResult&) {
-        loadQuoteAnchors();  // a delete in there rewrites the sidecar
         requestUpdate();
       });
 }
