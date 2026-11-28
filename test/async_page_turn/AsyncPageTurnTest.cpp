@@ -188,9 +188,26 @@ TEST_F(AsyncPageTurnTest, Uc8279X3AsyncFastStaysBlocking) {
   EXPECT_EQ(einkCallLog().events, (std::vector<std::string>{"displayBuffer:FAST"}));
 }
 
-// isAsyncRefreshPending() flips true on a deferred turn and clears on waitRefreshComplete(),
-// driving GfxRenderer's structural framebuffer write barrier.
-TEST_F(AsyncPageTurnTest, PendingAsyncFlagTracksDeferredRefreshLifecycle) {
+// The wake blank is a FULL started in setup() so the font and book loads run under it.
+// It stays deferred on the panels whose reader turns are kept blocking.
+TEST_F(AsyncPageTurnTest, FullStaysDeferredOnUc8279AndX3ForTheWakeBlank) {
+  DeviceProfile pro{};
+  pro.isX4Pro = true;
+  pro.controllerIsUc8279 = true;
+  DeviceProfile x3{};
+  x3.isX3 = true;
+  for (const DeviceProfile& p : {pro, x3}) {
+    init(p);
+    hal.displayBufferAsync(HalDisplay::FULL_REFRESH);
+    EXPECT_TRUE(hal.isAsyncRefreshPending());
+    EXPECT_EQ(einkCallLog().events, (std::vector<std::string>{"displayBufferAsyncNoShadow:FULL"}));
+    hal.waitRefreshComplete();
+  }
+}
+
+and clears on waitRefreshComplete(),
+    // driving GfxRenderer's structural framebuffer write barrier.
+    TEST_F(AsyncPageTurnTest, PendingAsyncFlagTracksDeferredRefreshLifecycle) {
   DeviceProfile x4{};
   x4.controllerIsSsd1677 = true;
   init(x4);

@@ -79,7 +79,11 @@ void HalDisplay::displayBufferAsync(HalDisplay::RefreshMode mode) {
   // On X3 (UC8253), HALF/FULL runs multi-pass conditioning inside displayFinish()
   // (~1.1 s); keep non-FAST synchronous so cleanup finishes inline instead of stalling
   // main-loop input 2 s later during idle panel power-off.
-  if (deviceProfile.controllerIsUc8279 || (deviceProfile.isX3 && mode != RefreshMode::FAST_REFRESH)) {
+  // FULL stays deferred on every panel, as before: only the wake blank asks for it
+  // (main.cpp, armsAsyncBlank), and it loads the fonts and the book under that pass.
+  // The reader asks for FAST and HALF only.
+  if (mode != RefreshMode::FULL_REFRESH &&
+      (deviceProfile.controllerIsUc8279 || (deviceProfile.isX3 && mode != RefreshMode::FAST_REFRESH))) {
     displayBuffer(mode);
     return;
   }
