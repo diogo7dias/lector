@@ -15,9 +15,14 @@ class CrossPointState : public PersistableStore<CrossPointState> {
   // The screen the open book was launched from: a short Back in the reader returns there.
   // Saved with openEpubPath, because the wake that reopens the book is a chip reset.
   // libraryRow is the Library row that opened it, so Back lands on the same row.
+  // libraryTab, libraryGroup and libraryGroupRow preserve Authors/Series drill-down
+  // across reader exit and deep sleep.
   enum class ReaderOrigin : uint8_t { Home = 0, FileBrowser = 1, Library = 2, Count };
   ReaderOrigin readerOrigin = ReaderOrigin::Home;
   uint16_t libraryRow = 0;
+  uint8_t libraryTab = 0;
+  uint16_t libraryGroupRow = 0;
+  std::string libraryGroup;
   uint8_t readerActivityLoadCount = 0;
   bool lastSleepFromReader = false;
   // Hands out the "read order" stamp the library screens sort by: one number per reading

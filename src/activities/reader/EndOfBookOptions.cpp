@@ -7,6 +7,7 @@
 #include <HalStorage.h>
 #include <I18n.h>
 #include <LibraryBuilder.h>
+#include <LibraryGroups.h>
 #include <LibraryIndexFile.h>
 
 #include <algorithm>
@@ -28,10 +29,31 @@
 #include "util/QuoteText.h"
 
 namespace {
-// Display name without the file extension, mirroring the file browser rows
+// Display name without folder prefix or file extension, mirroring the file browser rows
 std::string displayName(const std::string& filename) {
-  const auto pos = filename.rfind('.');
-  return filename.substr(0, pos);
+  const auto slash = filename.rfind('/');
+  const size_t start = slash == std::string::npos ? 0 : slash + 1;
+  const auto dot = filename.rfind('.');
+  if (dot != std::string::npos && dot > start) return filename.substr(start, dot - start);
+  return filename.substr(start);
+}
+
+// The next book of the same series, by the library's own series data (#580), goes first.
+void prependSeriesNext(const std::string& currentBookPath, std::vector<EndOfBookOptions::Suggestion>& suggestions,
+                       const size_t maxSuggestions) {
+  library::LibraryIndexFile index;
+  std::string nextPath;
+  if (!index.open(library::libraryIndexPath()) || !library::findNextInSeries(index, currentBookPath, nextPath) ||
+      !Storage.exists(nextPath.c_str())) {
+    return;
+  }
+  // Drop the same book if a folder sibling or the library fallback already listed it.
+  suggestions.erase(std::remove_if(suggestions.begin(), suggestions.end(),
+                                   [&](const EndOfBookOptions::Suggestion& item) { return item.fullPath == nextPath; }),
+                    suggestions.end());
+  std::string name = displayName(nextPath);
+  suggestions.insert(suggestions.begin(), {std::move(name), std::move(nextPath)});
+  if (suggestions.size() > maxSuggestions) suggestions.resize(maxSuggestions);
 }
 
 // Queries LibraryIndexFile for up to MAX_SUGGESTIONS unread books matching the same author
@@ -160,6 +182,7 @@ void EndOfBookOptions::loadOnce(const std::string& currentBookPath, const std::s
   if (end_of_book::shouldUseLibraryFallback(currentBookPath, suggestions.size())) {
     findFromLibraryIndex(currentBookPath, bookAuthor, suggestions);
   }
+  prependSeriesNext(currentBookPath, suggestions, MAX_SUGGESTIONS);
 
   const bool hasQuotes = allowQuotes && Storage.exists(quote_text::quotesFilePathFor(currentBookPath).c_str());
   rows = end_of_book::buildActionRows(static_cast<int>(suggestions.size()), canSync, hasQuotes);

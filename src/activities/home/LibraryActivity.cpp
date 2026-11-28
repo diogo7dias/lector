@@ -37,8 +37,6 @@ namespace {
 bool builtThisBoot = false;
 uint32_t builtAtGeneration = 0;
 
-constexpr unsigned long HOLD_ACTIONS_MS = 700;
-
 void feedWatchdog(void*) {
   resetTaskWatchdogIfSubscribed();
   busy::tick();
@@ -71,6 +69,19 @@ void LibraryActivity::onEnter() {
   // render task must not read the index while the walk replaces it.
   RenderLock lock(*this);
   UiListActivity::onEnter();
+  app.on(ACTION_TAB, &LibraryActivity::tabActionTrampoline, this);
+  if (restoreOrigin) {
+    const auto savedTab = APP_STATE.libraryTab < static_cast<uint8_t>(LibraryTab::Count)
+                              ? static_cast<LibraryTab>(APP_STATE.libraryTab)
+                              : LibraryTab::Books;
+    if (savedTab != LibraryTab::Books && !APP_STATE.libraryGroup.empty()) {
+      activeTab = savedTab;
+      activeGroup = APP_STATE.libraryGroup;
+      groupReturnRow = APP_STATE.libraryGroupRow;
+      groupsDirty = true;
+    }
+    restoreOrigin = false;
+  }
   refreshIndex(false);
 }
 
@@ -78,15 +89,43 @@ void LibraryActivity::onExit() {
   UiListActivity::onExit();
   rows.clear();
   viewOrder.clear();
+  groups.clear();
+  groupsDirty = false;
+  activeGroup.clear();
+  activeTab = LibraryTab::Books;
   viewActive = false;
 }
 
 void LibraryActivity::rebuildView() {
-  const auto sort = activeSort();
-  const auto filter = activeFilter();
   viewOrder.clear();
   viewActive = false;
-  if (bookCount > 0 && (sort != library::LibrarySort::Title || filter != library::LibraryFilter::All)) {
+  if (bookCount == 0) {
+    groups.clear();
+    groupsDirty = false;
+    recount();
+    return;
+  }
+  if (inGroupDetail()) {
+    // Stay bound to the active group even when the filtered result is empty, so
+    // entryCount() never falls back to bookCount under the group's heading.
+    viewActive = true;
+    library::LibraryIndexFile index;
+    if (index.open(library::libraryIndexPath())) {
+      const auto kind = activeTab == LibraryTab::Authors ? library::GroupKind::Authors : library::GroupKind::Series;
+      library::collectBooksInGroup(index, kind, activeGroup, viewOrder, activeFilter(), activeSort(), feedWatchdog,
+                                   nullptr);
+    }
+    recount();
+    return;
+  }
+  if (showingGroups()) {
+    if (groupsDirty || groups.empty()) rebuildGroups();
+    recount();
+    return;
+  }
+  const auto sort = activeSort();
+  const auto filter = activeFilter();
+  if (sort != library::LibrarySort::Title || filter != library::LibraryFilter::All) {
     library::LibraryIndexFile index;
     if (index.open(library::libraryIndexPath()) &&
         library::buildLibraryView(index, sort, filter, viewOrder, feedWatchdog, nullptr)) {
@@ -103,7 +142,7 @@ void LibraryActivity::refreshIndex(const bool force) {
   const bool useMetadata = SETTINGS.libraryUseMetadata != 0;
   library::LibraryIndexFile index;
   bool usable = !force && builtThisBoot && builtAtGeneration == generation && index.open(library::libraryIndexPath()) &&
-                index.metadataEnabled() == useMetadata;
+                index.metadataEnabled() == useMetadata && (!useMetadata || index.hasSeriesMetadata());
   if (!usable) {
     index.close();
     BusyBanner banner(renderer, tr(STR_LIBRARY_REBUILDING));
@@ -126,6 +165,7 @@ void LibraryActivity::refreshIndex(const bool force) {
   searchQuery.clear();
   hits.clear();
   totalHits = 0;
+  groupsDirty = true;
   rebuildView();
   nav.reset();
   if (startRow > 0 && startRow < rowCount) {
@@ -268,6 +308,17 @@ void LibraryActivity::buildScreen(UiScreen& screen) {
     screen.centeredText(failed ? tr(STR_LIBRARY_REBUILD_FAILED) : tr(STR_LIBRARY_EMPTY));
     return;
   }
+  if (!inGroupDetail()) {
+    drawLibraryTabBar(screen, activeTab, ACTION_TAB);
+  }
+  if (showingGroups()) {
+    buildGroupListScreen(screen);
+    return;
+  }
+  if (rowCount == 0) {
+    screen.centeredText(tr(STR_LIBRARY_EMPTY));
+    return;
+  }
 
   fui::ListProps props{};
   props.count = static_cast<uint16_t>(rowCount);
@@ -304,22 +355,27 @@ void LibraryActivity::buildScreen(UiScreen& screen) {
     const int row = start + i;
     rows[i].actionValue = static_cast<int16_t>(row);
     badges[i][0] = '\0';
-    if (row == 0) {
-      if (searchActive()) {
-        searchLabel = std::string(tr(STR_EDIT_SEARCH)) + " " + searchQuery;
-        snprintf(hitsLine, sizeof(hitsLine), tr(STR_LIBRARY_HITS), totalHits);
-        rows[i].label = searchLabel.c_str();
-        rows[i].subtitle = hitsLine;
+    if (row < header) {
+      if (row == 0) {
+        if (searchActive()) {
+          searchLabel = std::string(tr(STR_EDIT_SEARCH)) + " " + searchQuery;
+          snprintf(hitsLine, sizeof(hitsLine), tr(STR_LIBRARY_HITS), totalHits);
+          rows[i].label = searchLabel.c_str();
+          rows[i].subtitle = hitsLine;
+        } else {
+          rows[i].label = tr(STR_SEARCH_ALL_BOOKS);
+        }
       } else {
-        rows[i].label = tr(STR_SEARCH_ALL_BOOKS);
+        rows[i].label = tr(STR_CLEAR_SEARCH);
       }
       continue;
     }
-    if (row < header) {
-      rows[i].label = tr(STR_CLEAR_SEARCH);
-      continue;
-    }
     rows[i].label = titles[i].c_str();
+    if (inGroupDetail() && activeTab == LibraryTab::Series && records[i].seriesIndexX10 > 0) {
+      char num[16];
+      library::formatSeriesBadge(records[i].seriesIndexX10, num, sizeof(num));
+      authors[i] = authors[i].empty() ? std::string(num) : std::string(num) + " · " + authors[i];
+    }
     if (!authors[i].empty()) rows[i].subtitle = authors[i].c_str();
     const int pct = library::isRecordUnread(records[i]) ? -1 : static_cast<int>(records[i].percent);
     const std::string chip = book_badge::chipLabel(pct, tr(STR_READ_BADGE));
@@ -355,6 +411,10 @@ void LibraryActivity::buildScreen(UiScreen& screen) {
 
 void LibraryActivity::activateIndex(const int index) {
   if (index < 0 || index >= rowCount) return;
+  if (showingGroups()) {
+    openGroup(index);
+    return;
+  }
   if (index < headerRows()) {
     if (index == 0) {
       openSearch();
@@ -363,14 +423,14 @@ void LibraryActivity::activateIndex(const int index) {
     }
     return;
   }
+  const int bookOrdinal = ordinalAt(index - headerRows());
   std::string path;
   {
     // The render task reads the index too; keep it off the card while this handle seeks.
     RenderLock lock(*this);
     library::LibraryIndexFile file;
     library::ClixRecord record;
-    if (file.open(library::libraryIndexPath()) &&
-        file.readRecord(static_cast<uint16_t>(ordinalAt(index - headerRows())), record)) {
+    if (file.open(library::libraryIndexPath()) && file.readRecord(static_cast<uint16_t>(bookOrdinal), record)) {
       file.readPath(record, path);
     }
     file.close();
@@ -383,112 +443,42 @@ void LibraryActivity::activateIndex(const int index) {
     }
   }
   LOG_INF("LIB", "open %s", path.c_str());
-  // Remember the row position so Back from the book lands on it.
-  APP_STATE.libraryRow = static_cast<uint16_t>(searchActive() ? ordinalAt(index - headerRows()) + 1 : index);
+  // Remember tab, group and row so Back from the book returns to the same screen and selection.
+  if (inGroupDetail()) {
+    APP_STATE.libraryTab = static_cast<uint8_t>(activeTab);
+    APP_STATE.libraryGroup = activeGroup;
+    APP_STATE.libraryGroupRow = static_cast<uint16_t>(std::max(0, groupReturnRow));
+    APP_STATE.libraryRow = static_cast<uint16_t>(index);
+  } else {
+    APP_STATE.libraryTab = static_cast<uint8_t>(LibraryTab::Books);
+    APP_STATE.libraryGroup.clear();
+    APP_STATE.libraryGroupRow = 0;
+    APP_STATE.libraryRow = static_cast<uint16_t>(searchActive() ? bookOrdinal + 1 : index);
+  }
   app.clearTapFlash();
   activityManager.goToReader(path);
 }
 
-void LibraryActivity::onRowLongPress(const int index) {
-  if (index < headerRows() || index >= rowCount) return;
-  std::string path;
-  library::ClixRecord record{};
-  {
-    RenderLock lock(*this);
-    library::LibraryIndexFile file;
-    if (file.open(library::libraryIndexPath()) &&
-        file.readRecord(static_cast<uint16_t>(ordinalAt(index - headerRows())), record)) {
-      file.readPath(record, path);
-    }
-    file.close();
-    if (path.empty() || !Storage.exists(path.c_str())) {
-      refreshIndex(/*force=*/true);
-      return;
-    }
-  }
-
-  StrId actions[3];
-  int count = 0;
-  if (FsHelpers::hasEpubExtension(path)) actions[count++] = StrId::STR_BOOK_INFO;
-  if (FsHelpers::hasEpubExtension(path) || FsHelpers::hasTextBookExtension(path)) {
-    actions[count++] = library::isRecordRead(record) ? StrId::STR_MARK_UNREAD : StrId::STR_MARK_READ;
-  }
-  actions[count++] = StrId::STR_DELETE;
-
-  app.clearTapFlash();
-  bookActionPopup.show(StrId::STR_FILE_ACTIONS, actions, count, 0, [this, path, actions](const int choice) {
-    switch (actions[choice]) {
-      case StrId::STR_BOOK_INFO:
-        openBookInfoScreen(*this, renderer, mappedInput, path, [this] { requestUpdate(); });
-        break;
-      case StrId::STR_MARK_READ:
-      case StrId::STR_MARK_UNREAD: {
-        const bool ok = actions[choice] == StrId::STR_MARK_READ ? markBookRead(path) : markBookUnread(path);
-        if (ok) {
-          RenderLock lock(*this);
-          rebuildView();
-          if (nav.selected >= rowCount && rowCount > 0) nav.selected = rowCount - 1;
-        }
-        requestUpdate();
-        break;
-      }
-      default:
-        confirmDelete(path);
-        break;
-    }
-  });
-  requestUpdate();
-}
-
-void LibraryActivity::confirmDelete(const std::string& fullPath) {
-  const std::string heading = tr(STR_DELETE) + std::string("? ");
-  startActivityForResult(
-      std::make_unique<ConfirmationActivity>(renderer, mappedInput, heading,
-                                             utf8ComposeNfc(std::string(bookfiling::fileNameOf(fullPath)))),
-      [this, fullPath](const ActivityResult& res) {
-        if (!res.isCancelled) {
-          if (deleteOpenedBook(fullPath)) {
-            RenderLock lock(*this);
-            refreshIndex(false);
-          } else {
-            GUI.drawPopup(renderer, tr(STR_DELETE_FAILED));
-            delay(1200);
-            requestUpdate(true);
-          }
-        } else {
-          requestUpdate();
-        }
-      });
-}
-
-bool LibraryActivity::handleCustomInput() {
-  return bookActionPopup.handleInput(mappedInput, [this] { requestUpdate(); });
-}
-
-bool LibraryActivity::handleButtons() {
-  if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
-    onBackButton();
-    return true;
-  }
-  switch (confirmHold.update(mappedInput.wasPressed(MappedInputManager::Button::Confirm),
-                             mappedInput.isPressed(MappedInputManager::Button::Confirm),
-                             mappedInput.wasReleased(MappedInputManager::Button::Confirm), mappedInput.getHeldTime(),
-                             HOLD_ACTIONS_MS)) {
-    case hold_button::Fired::Hold:
-      confirmHold.reset();
-      if (nav.selected >= headerRows() && nav.selected < rowCount) onRowLongPress(nav.selected);
-      return true;
-    case hold_button::Fired::Short:
-      if (nav.selected >= 0 && nav.selected < rowCount) activateIndex(nav.selected);
-      return true;
-    case hold_button::Fired::None:
-      break;
-  }
-  return false;
-}
-
-// Back leaves a search before it leaves the Library.
+// Back leaves a group, tab or search before it leaves the Library.
 void LibraryActivity::onBackButton() {
+  if (inGroupDetail()) {
+    {
+      RenderLock lock(*this);
+      activeGroup.clear();
+      viewOrder.clear();
+      viewActive = false;
+      if (groupsDirty || groups.empty()) rebuildGroups();
+      recount();
+      nav.reset(std::min(groupReturnRow, std::max(0, rowCount - 1)));
+      nav.followOnBuild = true;
+    }
+    requestUpdate();
+    return;
+  }
+  if (activeTab != LibraryTab::Books) {
+    switchTab(LibraryTab::Books);
+    return;
+  }
   if (searchActive()) {
     applySearch(std::string());
     return;
@@ -499,7 +489,19 @@ void LibraryActivity::onBackButton() {
 ListChrome LibraryActivity::chrome() const {
   ListChrome chrome;
   chrome.title = tr(STR_LIBRARY);
-  if (library_view::formatSubHeader(activeSort(), activeFilter(), subHeaderText, sizeof(subHeaderText))) {
+  if (inGroupDetail()) {
+    if (activeFilter() != library::LibraryFilter::All) {
+      snprintf(subHeaderText, sizeof(subHeaderText), "%s · %s", activeGroup.c_str(),
+               I18N.get(library_view::filterLabel(activeFilter())));
+      chrome.subHeader = subHeaderText;
+    } else {
+      chrome.subHeader = activeGroup.c_str();
+    }
+  } else if (showingGroups() && groups.truncated()) {
+    snprintf(subHeaderText, sizeof(subHeaderText), tr(STR_LIBRARY_GROUPS_MORE), static_cast<int>(groups.size()));
+    chrome.subHeader = subHeaderText;
+  } else if (activeTab == LibraryTab::Books &&
+             library_view::formatSubHeader(activeSort(), activeFilter(), subHeaderText, sizeof(subHeaderText))) {
     chrome.subHeader = subHeaderText;
   }
   if (bookCount == 0) {

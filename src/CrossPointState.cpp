@@ -6,6 +6,9 @@ void CrossPointState::toJson(JsonDocument& doc) const {
   doc["openEpubPath"] = openEpubPath;
   doc["readerOrigin"] = static_cast<uint8_t>(readerOrigin);
   doc["libraryRow"] = libraryRow;
+  doc["libraryTab"] = libraryTab;
+  doc["libraryGroupRow"] = libraryGroupRow;
+  doc["libraryGroup"] = libraryGroup;
   doc["readerActivityLoadCount"] = readerActivityLoadCount;
   doc["lastSleepFromReader"] = lastSleepFromReader;
   doc["readOrderCounter"] = readOrderCounter;
@@ -34,6 +37,9 @@ bool CrossPointState::fromJson(JsonVariantConst doc) {
   readerOrigin =
       origin < static_cast<uint8_t>(ReaderOrigin::Count) ? static_cast<ReaderOrigin>(origin) : ReaderOrigin::Home;
   libraryRow = doc["libraryRow"] | static_cast<uint16_t>(0);
+  libraryTab = doc["libraryTab"] | static_cast<uint8_t>(0);
+  libraryGroupRow = doc["libraryGroupRow"] | static_cast<uint16_t>(0);
+  libraryGroup = doc["libraryGroup"] | "";
   readerActivityLoadCount = doc["readerActivityLoadCount"] | static_cast<uint8_t>(0);
   lastSleepFromReader = doc["lastSleepFromReader"] | false;
   readOrderCounter = doc["readOrderCounter"] | static_cast<uint32_t>(0);

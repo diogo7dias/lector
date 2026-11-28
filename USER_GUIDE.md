@@ -240,7 +240,12 @@ name. Books in any folder are listed, wherever they are filed (`/recents` and `/
 not the folders Lector keeps for itself (`/sleep`, `/fonts` and the like) or hidden files.
 
 Open the **Quick Panel** while in Library to change **Sort** (**Title**, **Author**, **Recently
-Added** or **Last Read**) and **Filter** (**All**, **Reading**, **Unread** or **Read**). Hold
+Added** or **Last Read**) and **Filter** (**All**, **Reading**, **Unread** or **Read**). Use the
+**Books | Authors | Series** switcher at the bottom of Library (tap a tab on touch devices, or press
+**Left** / **Right** from the top row or an Authors/Series list on button-only devices) to browse by
+author or by EPUB series (`calibre:series` / `series_index` and EPUB3 `belongs-to-collection` /
+`group-position`), sorted in reading order with `#N` numbers. When finishing a book in a series, the
+end-of-book screen suggests the next book in the series first. Hold
 **Confirm** on a book (on the X4 Pro, press and hold the row) for **Book Info** (EPUB only),
 **Mark Read** or **Mark Unread**, and **Delete**.
 
@@ -852,6 +857,12 @@ server picker, whose last row, **Add Server**, adds another. Back goes up one le
 for a second and let go to leave the catalog for Home. Where downloads land (**Download folder**)
 and how they are named (**Filename format**: Author - Title, Title - Author, or Title) are set
 from the OPDS screens and the web interface, not from the on-device Settings menu.
+
+Books already in the download folder carry an **[On card]** tag in the list. Opening a book entry
+shows a detail screen with its author, synopsis (when the feed provides one), and two actions:
+**Download** (stays in the catalog; replaces an existing file atomically once complete) and
+**Download & Read** (restarts into the reader once the download finishes). In addition to EPUB,
+catalogs that serve `.txt`, `.xtc`, or `.xtch` acquisition links are supported.
 
 Catalogs can also be managed from the web interface at `http://<device-ip>/settings`.
 

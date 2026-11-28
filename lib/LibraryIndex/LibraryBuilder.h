@@ -5,7 +5,7 @@
 // Shape of the build, and why:
 //
 //   * ONE walk. Each book goes straight into a staging file, in discovery order,
-//     as a fixed 512-byte entry; nothing proportional to the library's TEXT stays
+//     as a fixed 608-byte entry; nothing proportional to the library's TEXT stays
 //     resident. What does: the previous index's keys (16 B per book, to find a
 //     book again), the paths seen (8 B per book, to drop a duplicate directory
 //     entry), and after the walk the sort keys (18 B per book). The first two are
