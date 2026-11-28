@@ -15,12 +15,14 @@
 
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
+#include "MappedInputManager.h"
 #include "activities/ActivityManager.h"
 #include "activities/RenderLock.h"
 #include "activities/util/BookInfoHelper.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/BusyBanner.h"
+#include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "fontIds.h"
 #include "util/BookBadgeLabel.h"
@@ -94,6 +96,7 @@ void LibraryActivity::onExit() {
   activeGroup.clear();
   activeTab = LibraryTab::Books;
   viewActive = false;
+  gridRenderer.invalidateCache();
 }
 
 void LibraryActivity::rebuildView() {
@@ -171,53 +174,14 @@ void LibraryActivity::refreshIndex(const bool force) {
   if (startRow > 0 && startRow < rowCount) {
     nav.selected = startRow;
     nav.followOnBuild = true;
+    gridSelected = std::max(0, static_cast<int>(startRow) - headerRows());
+  } else {
+    gridSelected = 0;
   }
+  gridCleanPaint = true;
+  gridRenderer.invalidateCache();
   startRow = 0;
   requestUpdate();
-}
-
-bool LibraryActivity::lightPanelAuxText(char* out, const size_t length) const {
-  snprintf(out, length, "%s: %s", tr(STR_SORT), I18N.get(library_view::sortLabel(activeSort())));
-  return true;
-}
-
-bool LibraryActivity::lightPanelStepAux(const int delta) {
-  constexpr int count = static_cast<int>(library::LibrarySort::Count);
-  const int next = (static_cast<int>(SETTINGS.librarySort) + delta % count + count) % count;
-  if (next == SETTINGS.librarySort) return false;
-  SETTINGS.librarySort = static_cast<uint8_t>(next);
-  SETTINGS.saveToFile();
-  {
-    RenderLock lock(*this);
-    rebuildView();
-    nav.reset();
-  }
-  requestUpdate();
-  return true;
-}
-
-bool LibraryActivity::lightPanelAux2Text(char* out, const size_t length) const {
-  snprintf(out, length, "%s: %s", tr(STR_FILTER), I18N.get(library_view::filterLabel(activeFilter())));
-  return true;
-}
-
-bool LibraryActivity::lightPanelStepAux2(const int delta) {
-  constexpr int count = static_cast<int>(library::LibraryFilter::Count);
-  const int next = (static_cast<int>(SETTINGS.libraryFilter) + delta % count + count) % count;
-  if (next == SETTINGS.libraryFilter) return false;
-  SETTINGS.libraryFilter = static_cast<uint8_t>(next);
-  SETTINGS.saveToFile();
-  if (searchActive()) {
-    applySearch(searchQuery);
-  } else {
-    {
-      RenderLock lock(*this);
-      rebuildView();
-      nav.reset();
-    }
-    requestUpdate();
-  }
-  return true;
 }
 
 void LibraryActivity::openSearch() {
@@ -277,6 +241,9 @@ void LibraryActivity::applySearch(const std::string& query) {
     recount();
     // Land on the first result, which is the point of having searched.
     nav.reset(searchActive() && hits.size() > 0 ? headerRows() : 0);
+    gridSelected = 0;
+    gridCleanPaint = true;
+    gridRenderer.invalidateCache();
   }
   requestUpdate();
 }
@@ -409,21 +376,10 @@ void LibraryActivity::buildScreen(UiScreen& screen) {
   screen.list(props);
 }
 
-void LibraryActivity::activateIndex(const int index) {
-  if (index < 0 || index >= rowCount) return;
-  if (showingGroups()) {
-    openGroup(index);
-    return;
-  }
-  if (index < headerRows()) {
-    if (index == 0) {
-      openSearch();
-    } else {
-      applySearch(std::string());
-    }
-    return;
-  }
-  const int bookOrdinal = ordinalAt(index - headerRows());
+void LibraryActivity::openEntry(const int entryIndex) {
+  if (entryIndex < 0 || entryIndex >= entryCount()) return;
+  const int index = entryIndex + headerRows();
+  const int bookOrdinal = ordinalAt(entryIndex);
   std::string path;
   {
     // The render task reads the index too; keep it off the card while this handle seeks.
@@ -457,6 +413,23 @@ void LibraryActivity::activateIndex(const int index) {
   }
   app.clearTapFlash();
   activityManager.goToReader(path);
+}
+
+void LibraryActivity::activateIndex(const int index) {
+  if (index < 0 || index >= rowCount) return;
+  if (showingGroups()) {
+    openGroup(index);
+    return;
+  }
+  if (index < headerRows()) {
+    if (index == 0) {
+      openSearch();
+    } else {
+      applySearch(std::string());
+    }
+    return;
+  }
+  openEntry(index - headerRows());
 }
 
 // Back leaves a group, tab or search before it leaves the Library.
@@ -509,7 +482,7 @@ ListChrome LibraryActivity::chrome() const {
     return chrome;
   }
   // Which book is selected; on the search rows, how many there are.
-  const int entry = nav.selected - headerRows();
+  const int entry = gridShown() ? gridSelected : (nav.selected - headerRows());
   const int entries = entryCount();
   if (entry >= 0 && entry < entries) {
     snprintf(counter, sizeof(counter), tr(STR_LIBRARY_POSITION), entry + 1, entries);

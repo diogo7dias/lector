@@ -95,7 +95,8 @@ void ActivityManager::setSleepAction(std::function<void()> onSleep) {
                        return runBoundAction(function);
                      },
                      [this](const int delta) { return stepLightPanelAux(delta); },
-                     [this](const int delta) { return stepLightPanelAux2(delta); });
+                     [this](const int delta) { return stepLightPanelAux2(delta); },
+                     [this](const int delta) { return stepLightPanelAux3(delta); });
 }
 
 void ActivityManager::buildLightPanelContext(light_panel::Context& context) {
@@ -109,6 +110,7 @@ void ActivityManager::buildLightPanelContext(light_panel::Context& context) {
   }
   if (currentActivity) {
     currentActivity->lightPanelAux2Text(context.aux2Text, sizeof(context.aux2Text));
+    currentActivity->lightPanelAux3Text(context.aux3Text, sizeof(context.aux3Text));
   }
 
   const bool inBook = isBookContext();
@@ -139,6 +141,10 @@ bool ActivityManager::stepLightPanelAux(const int delta) {
 
 bool ActivityManager::stepLightPanelAux2(const int delta) {
   return currentActivity && currentActivity->lightPanelStepAux2(delta);
+}
+
+bool ActivityManager::stepLightPanelAux3(const int delta) {
+  return currentActivity && currentActivity->lightPanelStepAux3(delta);
 }
 
 void ActivityManager::begin() {

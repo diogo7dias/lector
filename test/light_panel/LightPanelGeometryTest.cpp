@@ -349,4 +349,31 @@ TEST(LightPanelGeometry, SecondAuxRowStacksBelowAuxAndTakesSteppersAndCursor) {
   const auto wide = light_panel::forScreen(800, kLineHeight, kReadoutLineHeight, /*hasWarmth=*/true, /*hasAux=*/true,
                                            /*actionCount=*/6, /*hasLight=*/true, /*hasAux2=*/true);
   EXPECT_LT(wide.height, 480);
+
+  // Third aux row (Library View: List/Grid below Sort + Filter) stacks cleanly, hit-tests,
+  // joins the vertical cursor walk, and still fits inside landscape 480 px height.
+  const auto with3 = light_panel::forScreen(kScreenWidth, kLineHeight, kReadoutLineHeight, /*hasWarmth=*/true,
+                                            /*hasAux=*/true, /*actionCount=*/6, /*hasLight=*/true, /*hasAux2=*/true,
+                                            /*hasAux3=*/true);
+  EXPECT_TRUE(with3.hasAux3);
+  EXPECT_GT(with3.aux3.y, with3.aux2.y);
+  EXPECT_LT(with3.aux3.y + with3.aux3.height, with3.actions[0].y);
+  const auto hit3 = light_panel::hitTest(with3, centerX(with3.aux3.plus), centerY(with3.aux3.plus));
+  EXPECT_EQ(hit3.kind, Hit::Kind::Step);
+  EXPECT_EQ(hit3.row, Row::Aux3);
+  EXPECT_EQ(hit3.delta, 1);
+
+  Cursor c3 = light_panel::firstCursor(with3);
+  c3 = light_panel::moveVertical(with3, c3, 1);  // Warmth
+  c3 = light_panel::moveVertical(with3, c3, 1);  // Aux
+  c3 = light_panel::moveVertical(with3, c3, 1);  // Aux2
+  c3 = light_panel::moveVertical(with3, c3, 1);  // Aux3
+  EXPECT_EQ(c3, (Cursor{Row::Aux3, -1}));
+  c3 = light_panel::moveVertical(with3, c3, 1);  // Grid[0]
+  EXPECT_EQ(c3, (Cursor{Row::None, 0}));
+  EXPECT_EQ(light_panel::moveVertical(with3, c3, -1), (Cursor{Row::Aux3, -1}));
+
+  const auto wide3 = light_panel::forScreen(800, kLineHeight, kReadoutLineHeight, /*hasWarmth=*/true, /*hasAux=*/true,
+                                            /*actionCount=*/6, /*hasLight=*/true, /*hasAux2=*/true, /*hasAux3=*/true);
+  EXPECT_LT(wide3.height, 480);
 }

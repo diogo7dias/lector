@@ -122,6 +122,7 @@ class ActivityManager {
   void buildLightPanelContext(light_panel::Context& context);
   bool stepLightPanelAux(int delta);
   bool stepLightPanelAux2(int delta);
+  bool stepLightPanelAux3(int delta);
 
   // One of the home screen's books, chosen at random, or empty when the list is.
   std::string randomBookPath();

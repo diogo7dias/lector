@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "activities/UiListActivity.h"
+#include "activities/home/LibraryCoverGrid.h"
 #include "activities/home/LibrarySearch.h"
 #include "activities/home/LibraryTabBar.h"
 #include "components/OptionPopup.h"
@@ -66,9 +67,21 @@ class LibraryActivity final : public UiListActivity {
   mutable char counter[24] = "";
   mutable char subHeaderText[80] = "";
 
+  // Cover Grid mode state (active when SETTINGS.libraryViewMode != 0).
+  int gridSelected = 0;
+  int gridVisibleCount = 0;
+  bool gridCleanPaint = true;
+  library_grid::PageLayout gridLayout{};
+  library_grid::Box gridHeaderRect{};
+  library_grid::GridBook pageBooks[library_grid::kMaxPageTiles];
+  library_grid::CoverGridRenderer gridRenderer;
+
   OptionPopup bookActionPopup;
   hold_button::Tracker confirmHold;
 
+  bool isGridMode() const;
+  // The grid replaces the book list on the Books tab only; Authors and Series stay lists.
+  bool gridShown() const { return isGridMode() && bookCount > 0 && activeTab == LibraryTab::Books; }
   library::LibrarySort activeSort() const;
   library::LibraryFilter activeFilter() const;
   bool showingGroups() const { return activeTab != LibraryTab::Books && activeGroup.empty(); }
@@ -99,8 +112,11 @@ class LibraryActivity final : public UiListActivity {
   void rebuildView();
   // Reads `wanted` entries from entry row `first` into titles/authors/records.
   int loadEntries(int first, int wanted);
+  void openEntry(int entryIndex);
   void openSearch();
   void applySearch(const std::string& query);
+  void renderGrid();
+  bool handleGridInput();
   void confirmDelete(const std::string& fullPath);
 
  public:
@@ -111,10 +127,18 @@ class LibraryActivity final : public UiListActivity {
         restoreOrigin(restoreFromReader) {}
   void onEnter() override;
   void onExit() override;
+  void render(RenderLock&& lock) override;
+  void onRevealed() override {
+    UiListActivity::onRevealed();
+    gridCleanPaint = true;
+  }
+  bool runBoundAction(uint8_t function) override;
   bool lightPanelAuxText(char* out, size_t length) const override;
   bool lightPanelStepAux(int delta) override;
   bool lightPanelAux2Text(char* out, size_t length) const override;
   bool lightPanelStepAux2(int delta) override;
+  bool lightPanelAux3Text(char* out, size_t length) const override;
+  bool lightPanelStepAux3(int delta) override;
 
  protected:
   int listCount() const override { return rowCount; }

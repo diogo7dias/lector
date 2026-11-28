@@ -144,6 +144,8 @@ void LibraryActivity::onRowLongPress(const int index) {
           RenderLock lock(*this);
           rebuildView();
           if (nav.selected >= rowCount && rowCount > 0) nav.selected = rowCount - 1;
+          gridCleanPaint = true;
+          gridRenderer.invalidateCache();
         }
         requestUpdate();
         break;
@@ -178,7 +180,13 @@ void LibraryActivity::confirmDelete(const std::string& fullPath) {
 }
 
 bool LibraryActivity::handleCustomInput() {
-  if (bookActionPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return true;
+  if (bookActionPopup.handleInput(mappedInput, [this] {
+        gridCleanPaint = true;
+        requestUpdate();
+      })) {
+    return true;
+  }
+  if (gridShown()) return handleGridInput();
   if (!mappedInput.hasTouch() && bookCount > 0 && !inGroupDetail() &&
       (showingGroups() || (activeTab == LibraryTab::Books && nav.selected == 0))) {
     const int delta = mappedInput.wasPressed(MappedInputManager::Button::Left)    ? -1

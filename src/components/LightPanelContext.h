@@ -14,12 +14,15 @@ struct Context {
   char auxText[48] = {};
   // Optional second aux row (Filter in Library). Empty means not drawn.
   char aux2Text[48] = {};
+  // Optional third aux row (View: List/Grid in Library). Empty means not drawn.
+  char aux3Text[48] = {};
   // CrossPointSettings::LONG_PRESS_MENU_FUNCTION values, in grid order.
   uint8_t actions[kMaxActions] = {};
   int actionCount = 0;
 
   bool hasAux() const { return auxText[0] != '\0'; }
   bool hasAux2() const { return aux2Text[0] != '\0'; }
+  bool hasAux3() const { return aux3Text[0] != '\0'; }
 };
 
 }  // namespace light_panel

@@ -247,7 +247,8 @@ name. Books in any folder are listed, wherever they are filed (`/recents` and `/
 not the folders Lector keeps for itself (`/sleep`, `/fonts` and the like) or hidden files.
 
 Open the **Quick Panel** while in Library to change **Sort** (**Title**, **Author**, **Recently
-Added** or **Last Read**) and **Filter** (**All**, **Reading**, **Unread** or **Read**). Use the
+Added** or **Last Read**), **Filter** (**All**, **Reading**, **Unread** or **Read**), and **View**
+(**List** default, or **Grid**: 3x3 covers on X4 Pro, 2x3 on X3/X4). Use the
 **Books | Authors | Series** switcher at the bottom of Library (tap a tab on touch devices, or press
 **Left** / **Right** from the top row or an Authors/Series list on button-only devices) to browse by
 author or by EPUB series (`calibre:series` / `series_index` and EPUB3 `belongs-to-collection` /
@@ -255,6 +256,15 @@ author or by EPUB series (`calibre:series` / `series_index` and EPUB3 `belongs-t
 end-of-book screen suggests the next book in the series first. Hold
 **Confirm** on a book (on the X4 Pro, press and hold the row) for **Book Info** (EPUB only),
 **Mark Read** or **Mark Unread**, and **Delete**.
+
+**Grid** replaces the book list on the **Books** tab; Authors and Series stay lists, and the tab
+switcher is shown in **List** view only, so set **View** to **List** to reach them. Each cover tile
+shows a thin progress bar beneath it and a **Read** ribbon once finished. Cover thumbnails
+(`132x196` `thumb.bmp`) are generated lazily when a book opens in Grid mode (or downsampled when
+`cover.bmp` is built), and books without a thumbnail show an instant typographic card so scrolling
+never stalls; a failed cover decode is recorded so it is not retried on every open. In Grid mode,
+search is reachable from the **Search** icon in the header (touch) or the **Search** tile in the
+Quick Panel.
 
 The list is read from an index Lector keeps on the card (`/.crosspoint/lector-library.idx`).
 The first visit after the device starts, and the first one after any book was added, moved,

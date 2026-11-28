@@ -549,6 +549,10 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t opdsFilenameFormat = 0;
   // Read EPUB title/author metadata when building the Library index; off lists filenames only.
   uint8_t libraryUseMetadata = 1;
+  // Library view layout: 0 = List (default), 1 = Cover Grid.
+  static constexpr uint8_t LIBRARY_VIEW_LIST = 0;
+  static constexpr uint8_t LIBRARY_VIEW_GRID = 1;
+  uint8_t libraryViewMode = LIBRARY_VIEW_LIST;
   // Library sort order (0=Title, 1=Author, 2=Recently Added, 3=Last Read) and filter
   // (0=All, 1=Reading, 2=Unread, 3=Read), matching library::LibrarySort / LibraryFilter.
   uint8_t librarySort = 0;
