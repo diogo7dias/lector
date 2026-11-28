@@ -217,9 +217,15 @@ The Home screen is the entry point. It lists the books you have been reading, an
 
 **Settings > Controls > Home Back Button** decides what **Back** does here: nothing, resume
 the current book, or open **Sortes**.
-Resume remains the default. Sortes opens a randomly chosen finished EPUB at a random page:
-a book counts as finished when its saved library badge is 100% (Read), wherever it is filed.
-The footer says **No read books** and does nothing when none qualify.
+Resume remains the default. Pressing **Back** with Sortes enabled opens a three-mode picker,
+drawing books in a single sequential read from the CLX v2 library index when present:
+
+- **Classic** — opens a randomly chosen finished EPUB (100% / Read) at a random page, leaving
+  saved reading position, Read status, filing and recents untouched.
+- **Unread Roulette** — draws a random unread book and shows its title, author, and synopsis with
+  **Start** and **Roll Again** actions.
+- **Flashback** — draws a random saved quote from `/My Clippings.txt` with **Jump to Book** (when
+  the book is on the card) and **Roll Again**.
 
 Back or sleep ends the visit. Sortes leaves the saved reading position, Read status, filing
 and recents untouched. Quotes and bookmarks can still be saved deliberately, and the reader
@@ -489,6 +495,7 @@ with **Navigate** expanded otherwise.
 - **Bookmarks** — the list, shown once the book has one.
 - **Toggle Bookmark** — drop or lift a bookmark on this page.
 - **Footnotes** — shown only in books that have them.
+- **Inspect Image** — shown when the current page holds an image; opens it edge-to-edge with no margins or status bar, rotating wide images 90 degrees. On the X4 Pro, long-pressing (or double-tapping when taps are unassigned) an image opens the viewer directly, and tapping or pressing Confirm toggles 2x zoom with drag or button panning.
 
 ### This Book
 
@@ -1120,14 +1127,18 @@ choices:
 ### Dictionaries
 
 Lector reads StarDict dictionaries from `/dictionaries/<name>/` on the card. Pick one in
-**Settings > Reader > Dictionary**; the row only appears once a dictionary folder exists.
+**Settings > Reader > Dictionary**; the row only appears once a dictionary folder exists. When
+two or more dictionaries are installed, **Search Fallback Dictionaries** lets a lookup that
+misses in your primary dictionary try the remaining folders in turn automatically.
 
 Look a word up from the in-book menu's **Look Up** row, or bind a hold to **Dictionary** in
 **Settings > Controls**. On a touch screen, hold the word itself for half a second and lift:
 its definition opens straight away, and Back returns to the page. To look up a phrase, hold
 its first word, drag to its last, and tap **Look Up** (see **Quotes**). A long definition turns pages
 with the same taps and side swipes as a book page, under **Touch Reader Controls**. A word with several entries in
-the dictionary shows all of them, each under its own headword. Setup and usage
+the dictionary shows all of them, each under its own headword. Press **Save Word** (Confirm) on
+a definition to append `word`, `headword`, `snippet`, `book` and `date` as a tab-separated row
+to `/vocabulary.tsv` at the root of the card for Anki import. Setup and usage
 are covered in [docs/dictionary.md](./docs/dictionary.md).
 
 ---
@@ -1185,13 +1196,21 @@ step a row or move along the grid, and **Confirm** runs the highlighted button.
 
 **Frontlight** (boards with a frontlight)
 
-The frontlight has no rows in Settings. The quick panel adds its rows on these boards: on or
-off, brightness and warmth. **Toggle Frontlight**, a
-button action, flips it without opening the panel. The other frontlight options live on the web
-settings page only: **Max Brightness** (the top of the panel's brightness track, 10 to 100,
-default 30; a brightness above it is brought down), **Restore on Wake** (on by default), and **Light Schedule**
-(at each wake inside the set hours the light comes on by itself) with its **Light On From** and
-**Light On Until** times (20:00 and 07:00 by default, in quarter-hour steps).
+The quick panel holds on/off, brightness, and warmth, and **Toggle Frontlight** flips the light
+from a button without opening the panel. Day reading and **Night mode** each remember their own
+brightness and warmth pair. On the X4 Pro (warm/cold LEDs with clock):
+
+- **Settings > Display > Frontlight** exposes **Light Schedule** (off by default), **Light On
+  From** (default 20:00), and **Light On Until** (default 07:00) directly on the device in
+  quarter-hour steps. When enabled, warmth interpolates toward warm amber across the sunset window
+  lazily on page turns, with no background wakeups.
+- **Candle Fade** in the Quick Panel gradually dims brightness to zero while warming the light
+  over 25 minutes; tapping it again or moving a slider cancels the fade. Fade state lives in RAM
+  only, so putting the device to sleep mid-fade wakes with the saved brightness.
+- Night Mode keeps its own frontlight brightness and warmth pair, seeded from your day values the
+  first time you adjust the light while Night Mode is active.
+- **Max Brightness** (10 to 100, default 30) and **Restore on Wake** (on by default) remain on the
+  web settings page.
 
 In a book the quick panel also has **Calm Mode**, **Align Left** and **Justify**, which set the
 book's paragraph alignment for that book alone, and **Paragraph Spacing**, which turns the extra
