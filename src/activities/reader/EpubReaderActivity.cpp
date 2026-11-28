@@ -63,6 +63,7 @@ using bookfiling::ROOT_FOLDER;
 
 void EpubReaderActivity::onEnter() {
   Activity::onEnter();
+  lastInputMs = millis();
   // Back from KOReader Sync or Nearby, launched from a reader menu: that menu comes back once
   // the page is up. Only this reader's own reopens, which take the new reader as their ctx.
   if (const MenuReturn menu = activityManager.takeReaderMenu(); menu.reopen == &EpubReaderActivity::reopenReaderMenu ||
@@ -152,6 +153,7 @@ void EpubReaderActivity::onEnter() {
     currentSpineIndex = sortes::below(count, esp_random);
   } else {
     loadLinkStack();
+    loadReturnHistory();
     openedSpine = currentSpineIndex;
     openedPage = nextPageNumber;
   }
@@ -250,6 +252,8 @@ void EpubReaderActivity::onExit() {
   // book reopens on the viewed page and Back still returns to the link origin.
   applyLinkLanding();
   if (footnoteDepth > 0 && epub) saveLinkStack();
+  // Not from a Sortes visit: it never loaded the history, so it would erase the book's own.
+  if (epub && !pendingDeleteBook && !sortesMode) saveReturnHistory();
 
   // Auto Sync pushes only a book whose page moved since it opened.
   const bool pageMoved =
