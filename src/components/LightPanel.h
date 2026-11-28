@@ -20,6 +20,7 @@
 #include "MappedInputManager.h"
 #include "SliderLook.h"
 #include "fontIds.h"
+#include "frontlight/FrontlightClock.h"
 #include "icons/sun24.h"
 #include "icons/thermometer24.h"
 #include "util/BoundMenuLabels.h"
@@ -53,6 +54,9 @@ class LightPanel {
     on_ = Frontlight.isOn();
     brightness_ = Frontlight.brightness();
     warmth_ = Frontlight.warmth();
+    onEdited_ = false;
+    brightnessEdited_ = false;
+    warmthEdited_ = false;
     actionPressed_ = -1;
     dragging_ = light_panel::Row::None;
     rebuildContext();
@@ -81,12 +85,23 @@ class LightPanel {
     const uint8_t on = on_ ? 1 : 0;
     // A panel opened and closed unchanged costs no settings write (write throttling). With no
     // frontlight the values were never the user's to change, so nothing is written either.
-    if (Frontlight.present() && (SETTINGS.frontlightOn != on || SETTINGS.frontlightBrightness != brightness_ ||
-                                 SETTINGS.frontlightWarmth != warmth_)) {
-      SETTINGS.frontlightOn = on;
-      SETTINGS.frontlightBrightness = brightness_;
-      SETTINGS.frontlightWarmth = warmth_;
-      SETTINGS.saveToFile();
+    // Compare and save only fields the user actually edited: hardware brightness/warmth may
+    // reflect a scheduled warmth ramp or a Candle Fade rather than the stored base profile.
+    if (Frontlight.present()) {
+      bool changed = false;
+      if (onEdited_ && SETTINGS.frontlightOn != on) {
+        SETTINGS.frontlightOn = on;
+        changed = true;
+      }
+      if (brightnessEdited_ && SETTINGS.activeFrontlightBrightness() != brightness_) {
+        SETTINGS.setActiveFrontlightBrightness(brightness_);
+        changed = true;
+      }
+      if (warmthEdited_ && SETTINGS.activeFrontlightWarmth() != warmth_) {
+        SETTINGS.setActiveFrontlightWarmth(warmth_);
+        changed = true;
+      }
+      if (changed) SETTINGS.saveToFile();
     }
     requestUpdate();
   }
@@ -169,6 +184,7 @@ class LightPanel {
         case light_panel::Hit::Kind::Toggle:
           input.spendTouchContact();
           on_ = !on_;
+          onEdited_ = true;
           applyLight();
           requestUpdate();
           break;
@@ -255,6 +271,7 @@ class LightPanel {
   bool drawSelection(const GfxRenderer& renderer, const light_panel::StepRow& row) const;
 
   void applyLight() {
+    frontlight::cancelCandleFade();
     Frontlight.setOn(on_);
     if (on_) {
       Frontlight.setBrightness(brightness_);
@@ -276,7 +293,15 @@ class LightPanel {
     uint8_t& target = row == light_panel::Row::Warmth ? warmth_ : brightness_;
     if (target == next) return false;
     target = next;
-    if (row == light_panel::Row::Brightness && next > 0) on_ = true;
+    if (row == light_panel::Row::Warmth) {
+      warmthEdited_ = true;
+    } else {
+      brightnessEdited_ = true;
+      if (next > 0 && !on_) {
+        on_ = true;
+        onEdited_ = true;
+      }
+    }
     applyLight();
     return true;
   }
@@ -311,6 +336,9 @@ class LightPanel {
 
   bool active_ = false;
   bool on_ = false;
+  bool onEdited_ = false;
+  bool brightnessEdited_ = false;
+  bool warmthEdited_ = false;
   uint8_t brightness_ = 0;
   uint8_t warmth_ = 0;
   uint64_t freeBytes_ = 0;

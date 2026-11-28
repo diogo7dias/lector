@@ -1,5 +1,7 @@
 #include "LightPanel.h"
 
+#include <Arduino.h>
+
 #include <cstdio>
 #include <string>
 
@@ -37,10 +39,16 @@ void LightPanel::render(const GfxRenderer& renderer) const {  // NOLINT: caches 
   if (layout_.hasAux3) drawAuxRow(renderer, layout_.aux3, context_.aux3Text);
 
   for (int i = 0; i < layout_.actionCount; ++i) {
+    char fadeLabel[24];
     const uint8_t action = context_.actions[i];
     const char* label = (action == CrossPointSettings::LP_MENU_CALM_MODE && SETTINGS.calmMode)
                             ? I18N.get(StrId::STR_CALM_MODE_ON)
                             : I18N.get(boundMenuActionLabel(action));
+    if (action == CrossPointSettings::LP_MENU_CANDLE_FADE && frontlight::candleFadeActive()) {
+      snprintf(fadeLabel, sizeof(fadeLabel), "%s %um", label,
+               static_cast<unsigned>(frontlight::candleFadeRemainingMinutes(millis())));
+      label = fadeLabel;
+    }
     drawBox(renderer, layout_.actions[i], label, cursor_.action == i);
   }
   light_panel::drawReadout(renderer, layout_.readout, topInset_, freeBytes_);

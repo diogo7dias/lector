@@ -83,6 +83,13 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     STATUS_BAR_PAGE_FORMAT_COUNT
   };
   enum STATUS_BAR_EDGE { SB_EDGE_OFF = 0, SB_EDGE_TOP = 1, SB_EDGE_BOTTOM = 2, STATUS_BAR_EDGE_COUNT };
+  enum STATUS_BAR_FONT_SIZE {
+    SB_FONT_10PT = 0,
+    SB_FONT_12PT = 1,
+    SB_FONT_READING_SMALL = 2,
+    STATUS_BAR_FONT_SIZE_COUNT
+  };
+  enum STATUS_BAR_DIVIDER { SB_DIVIDER_OFF = 0, SB_DIVIDER_HAIRLINE = 1, STATUS_BAR_DIVIDER_COUNT };
   enum STATUS_BAR_BAR_THICKNESS { SB_BAR_SLIM = 0, SB_BAR_MEDIUM = 1, SB_BAR_FAT = 2, STATUS_BAR_BAR_THICKNESS_COUNT };
   // Progress bar kept alive while the status bar itself is hidden. Off plus the same
   // three thicknesses, so one row is both the switch and the thickness. Values 1..3
@@ -236,6 +243,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   static constexpr auto LP_MENU_PREV_CHAPTER = bound_action::LP_MENU_PREV_CHAPTER;
   static constexpr auto LP_MENU_CALM_MODE = bound_action::LP_MENU_CALM_MODE;
   static constexpr auto LP_MENU_RETURN = bound_action::LP_MENU_RETURN;
+  static constexpr auto LP_MENU_CANDLE_FADE = bound_action::LP_MENU_CANDLE_FADE;
   static constexpr auto LONG_PRESS_MENU_FUNCTION_COUNT = bound_action::LONG_PRESS_MENU_FUNCTION_COUNT;
 
   // The three buttons the Buttons screen binds, in the order it lists them. Left and
@@ -313,6 +321,10 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // the indent just before the paragraph's first letter. Per-book, like the size.
   enum PARAGRAPH_NUMBER_PLACE { PARA_NUM_PLACE_EDGE = 0, PARA_NUM_PLACE_TEXT = 1, PARAGRAPH_NUMBER_PLACE_COUNT };
 
+  // Night mode image polarity: Normal Polarity counter-inverts images so photos look natural;
+  // Invert lets hardware inversion flip them with the page (for line diagrams).
+  enum NIGHT_MODE_IMAGES { NIGHT_IMAGES_NORMAL = 0, NIGHT_IMAGES_INVERT = 1, NIGHT_MODE_IMAGES_COUNT };
+
   // Sleep screen settings
   uint8_t sleepScreen = CUSTOM;
   // Use Quick Resume on idle-timeout sleep while keeping sleepScreen for manual locks.
@@ -320,6 +332,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Night mode: inverted output polarity on the reading surfaces only
   // (resolved per render by ActivityManager via Activity::appliesNightMode).
   uint8_t screenInverted = 0;
+  uint8_t nightModeImages = NIGHT_IMAGES_NORMAL;
   // Sleep screen cover mode settings
   uint8_t sleepScreenCoverMode = FIT;
   // Sleep screen cover filter
@@ -367,6 +380,10 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t sbSessionPagesPos = SB_ANCHOR_BC;  // pages turned this sitting (+N) anchor
   uint8_t sbParaPagesPos = SB_ANCHOR_BC;     // pages left in this paragraph (>P.N) anchor
   uint8_t sbBookTitlePos = SB_ANCHOR_OFF;    // book title anchor; on the chapter title's, stacked above it
+  uint8_t sbAuthorPos = SB_ANCHOR_OFF;       // book author anchor
+  uint8_t sbFontSize = SB_FONT_10PT;         // 10pt / 12pt / reading font small
+  uint8_t sbDivider = SB_DIVIDER_OFF;        // Off / Hairline rule separating bar from text
+  uint8_t sbHideTopOnChapterStart = 0;       // hide top header on page 0 of a chapter
   uint8_t sbBookBar = SB_EDGE_OFF;           // book progress bar edge (Off/Top/Bottom)
   uint8_t sbChapterBar = SB_EDGE_BOTTOM;     // chapter progress bar edge
   uint8_t sbBarThickness = SB_BAR_MEDIUM;    // progress bar thickness slim/med/fat
@@ -758,12 +775,49 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // The top of the brightness range, wherever brightness is set (the light panel's
   // track runs 0 to this). 30 by default: past it the light is too bright to read by.
   uint8_t frontlightMaxBrightness = 30;
-  // Brings a stored brightness within the maximum. Called on boot and whenever either
-  // value changes, so every place that applies the light sees a capped value.
+  // Brings stored day and night brightness within the maximum. Called on boot and whenever
+  // either value changes, so every place that applies the light sees a capped value.
   void clampFrontlightBrightness() {
     if (frontlightBrightness > frontlightMaxBrightness) frontlightBrightness = frontlightMaxBrightness;
+    if (nightFrontlightBrightness > frontlightMaxBrightness) nightFrontlightBrightness = frontlightMaxBrightness;
   }
   uint8_t frontlightWarmth = 50;  // 0 = cool .. 100 = warm; ignored without warm/cold LEDs
+  // Separate brightness/warmth pair used while Night Mode (screenInverted) is active.
+  // Uncustomized (0) inherits the day pair until the reader adjusts the light in Night Mode,
+  // seeding both fields from day values so upgrading never surprises an existing Night Mode user.
+  uint8_t nightFrontlightCustomized = 0;
+  uint8_t nightFrontlightBrightness = 60;
+  uint8_t nightFrontlightWarmth = 50;
+  uint8_t activeFrontlightBrightness() const {
+    return (screenInverted && nightFrontlightCustomized) ? nightFrontlightBrightness : frontlightBrightness;
+  }
+  uint8_t activeFrontlightWarmth() const {
+    return (screenInverted && nightFrontlightCustomized) ? nightFrontlightWarmth : frontlightWarmth;
+  }
+  void setActiveFrontlightBrightness(const uint8_t value) {
+    if (screenInverted) {
+      if (!nightFrontlightCustomized) {
+        nightFrontlightBrightness = frontlightBrightness;
+        nightFrontlightWarmth = frontlightWarmth;
+        nightFrontlightCustomized = 1;
+      }
+      nightFrontlightBrightness = value;
+    } else {
+      frontlightBrightness = value;
+    }
+  }
+  void setActiveFrontlightWarmth(const uint8_t value) {
+    if (screenInverted) {
+      if (!nightFrontlightCustomized) {
+        nightFrontlightBrightness = frontlightBrightness;
+        nightFrontlightWarmth = frontlightWarmth;
+        nightFrontlightCustomized = 1;
+      }
+      nightFrontlightWarmth = value;
+    } else {
+      frontlightWarmth = value;
+    }
+  }
   uint8_t frontlightOn = 0;
   // Bring the light back by itself on wake. On by default, as in CrossPoint (Diogo,
   // 2026-11-18). Brightness and warmth are remembered either way. See FrontlightBootPolicy.h.
