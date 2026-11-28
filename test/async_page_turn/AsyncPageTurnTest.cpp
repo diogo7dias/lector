@@ -205,9 +205,9 @@ TEST_F(AsyncPageTurnTest, FullStaysDeferredOnUc8279AndX3ForTheWakeBlank) {
   }
 }
 
-and clears on waitRefreshComplete(),
-    // driving GfxRenderer's structural framebuffer write barrier.
-    TEST_F(AsyncPageTurnTest, PendingAsyncFlagTracksDeferredRefreshLifecycle) {
+// isAsyncRefreshPending() flips true on a deferred turn and clears on waitRefreshComplete(),
+// driving GfxRenderer's structural framebuffer write barrier.
+TEST_F(AsyncPageTurnTest, PendingAsyncFlagTracksDeferredRefreshLifecycle) {
   DeviceProfile x4{};
   x4.controllerIsSsd1677 = true;
   init(x4);
