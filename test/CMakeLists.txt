@@ -289,6 +289,7 @@ add_subdirectory(idle_prewarm_timing)
 add_subdirectory(busy_wait_isr)
 add_subdirectory(idle_sleep_policy)
 add_subdirectory(touch_sleep_policy)
+add_subdirectory(async_page_turn)
 
 if(LECTOR_FUZZ)
   add_subdirectory(fuzz)
