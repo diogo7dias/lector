@@ -90,19 +90,21 @@ TEST_F(LibrarySeriesTest, BuildsAuthorAndSeriesGroupsAndSortsSeriesByIndex) {
   LibraryIndexFile index;
   ASSERT_TRUE(index.open(libraryIndexPath()));
 
-  std::vector<GroupEntry> authors;
+  GroupList authors;
   ASSERT_TRUE(buildGroups(index, GroupKind::Authors, authors));
+  EXPECT_FALSE(authors.truncated());
   ASSERT_EQ(authors.size(), 2u);
-  EXPECT_EQ(authors[0].name, "Frank Herbert");
-  EXPECT_EQ(authors[0].count, 4u);
-  EXPECT_EQ(authors[1].name, "Isaac Asimov");
-  EXPECT_EQ(authors[1].count, 1u);
+  EXPECT_STREQ(authors.nameAt(0), "Frank Herbert");
+  EXPECT_EQ(authors.countAt(0), 4u);
+  EXPECT_STREQ(authors.nameAt(1), "Isaac Asimov");
+  EXPECT_EQ(authors.countAt(1), 1u);
 
-  std::vector<GroupEntry> seriesList;
+  GroupList seriesList;
   ASSERT_TRUE(buildGroups(index, GroupKind::Series, seriesList));
+  EXPECT_FALSE(seriesList.truncated());
   ASSERT_EQ(seriesList.size(), 2u);
-  EXPECT_EQ(seriesList[0].name, "Dune");
-  EXPECT_EQ(seriesList[0].count, 4u);
+  EXPECT_STREQ(seriesList.nameAt(0), "Dune");
+  EXPECT_EQ(seriesList.countAt(0), 4u);
 
   std::vector<uint16_t> duneBooks;
   ASSERT_TRUE(collectBooksInGroup(index, GroupKind::Series, "Dune", duneBooks));
@@ -117,6 +119,87 @@ TEST_F(LibrarySeriesTest, BuildsAuthorAndSeriesGroupsAndSortsSeriesByIndex) {
     titles.push_back(t);
   }
   EXPECT_EQ(titles, (std::vector<std::string>{"Dune", "Dune Novella", "Dune Messiah", "Children of Dune"}));
+}
+
+TEST_F(LibrarySeriesTest, BuildGroupsCapsSlotCountAndArenaWithoutAbort) {
+  addBook("/b1.epub", "Book 1", "Author Alpha");
+  addBook("/b2.epub", "Book 2", "Author Beta");
+  addBook("/b3.epub", "Book 3", "Author Gamma");
+  addBook("/b4.epub", "Book 4", "Author Delta");
+  addBook("/b5.epub", "Book 5", "Author Alpha");  // duplicate of already-kept group
+
+  BuildStats stats;
+  ASSERT_TRUE(buildLibraryIndex("/", libraryIndexPath(), stats));
+
+  LibraryIndexFile index;
+  ASSERT_TRUE(index.open(libraryIndexPath()));
+
+  // Cap at 2 slots: keeps first 2 encountered distinct authors, still counts the 2nd book of Author Alpha.
+  GroupList cappedByCount;
+  ASSERT_TRUE(buildGroups(index, GroupKind::Authors, cappedByCount, nullptr, nullptr, /*maxGroups=*/2,
+                          /*arenaBytes=*/4096));
+  EXPECT_TRUE(cappedByCount.truncated());
+  ASSERT_EQ(cappedByCount.size(), 2u);
+  EXPECT_STREQ(cappedByCount.nameAt(0), "Author Alpha");
+  EXPECT_EQ(cappedByCount.countAt(0), 2u);
+  EXPECT_STREQ(cappedByCount.nameAt(1), "Author Beta");
+  EXPECT_EQ(cappedByCount.countAt(1), 1u);
+
+  // Cap by arena size (26 bytes fits "Author Alpha\0" = 13 B + "Author Beta\0" = 12 B = 25 B, not Gamma).
+  GroupList cappedByArena;
+  ASSERT_TRUE(buildGroups(index, GroupKind::Authors, cappedByArena, nullptr, nullptr, /*maxGroups=*/16,
+                          /*arenaBytes=*/26));
+  EXPECT_TRUE(cappedByArena.truncated());
+  ASSERT_EQ(cappedByArena.size(), 2u);
+  EXPECT_STREQ(cappedByArena.nameAt(0), "Author Alpha");
+  EXPECT_EQ(cappedByArena.countAt(0), 2u);
+  EXPECT_STREQ(cappedByArena.nameAt(1), "Author Beta");
+  EXPECT_EQ(cappedByArena.countAt(1), 1u);
+}
+
+TEST_F(LibrarySeriesTest, CollectBooksInGroupRespectsFilterAndAuthorSort) {
+  addBook("/a1.epub", "Alpha", "Frank Herbert", "Dune", 10);
+  addBook("/a2.epub", "Beta", "Frank Herbert", "Dune", 20);
+  addBook("/a3.epub", "Gamma", "Frank Herbert", "Dune", 30);
+
+  BuildStats stats;
+  ASSERT_TRUE(buildLibraryIndex("/", libraryIndexPath(), stats));
+  ASSERT_TRUE(updateRecordProgress(libraryIndexPath(), "/a1.epub", 100, 10));
+  ASSERT_TRUE(updateRecordProgress(libraryIndexPath(), "/a3.epub", 50, 30));
+
+  LibraryIndexFile index;
+  ASSERT_TRUE(index.open(libraryIndexPath()));
+
+  // Filter Read inside author group returns only /a1.epub.
+  std::vector<uint16_t> readOnly;
+  ASSERT_TRUE(collectBooksInGroup(index, GroupKind::Authors, "Frank Herbert", readOnly, LibraryFilter::Read));
+  ASSERT_EQ(readOnly.size(), 1u);
+  ClixRecord r{};
+  std::string t;
+  ASSERT_TRUE(index.readRecord(readOnly[0], r));
+  ASSERT_TRUE(index.readTitle(r, t));
+  EXPECT_EQ(t, "Alpha");
+
+  // Sort LastRead inside author group orders Gamma (readOrder 30) -> Alpha (10) -> Beta (0).
+  std::vector<uint16_t> byLastRead;
+  ASSERT_TRUE(collectBooksInGroup(index, GroupKind::Authors, "Frank Herbert", byLastRead, LibraryFilter::All,
+                                  LibrarySort::LastRead));
+  ASSERT_EQ(byLastRead.size(), 3u);
+  std::vector<std::string> titles;
+  for (const uint16_t ord : byLastRead) {
+    ASSERT_TRUE(index.readRecord(ord, r));
+    ASSERT_TRUE(index.readTitle(r, t));
+    titles.push_back(t);
+  }
+  EXPECT_EQ(titles, (std::vector<std::string>{"Gamma", "Alpha", "Beta"}));
+
+  // Filter Unread inside Series group returns only Beta (#2).
+  std::vector<uint16_t> unreadSeries;
+  ASSERT_TRUE(collectBooksInGroup(index, GroupKind::Series, "Dune", unreadSeries, LibraryFilter::Unread));
+  ASSERT_EQ(unreadSeries.size(), 1u);
+  ASSERT_TRUE(index.readRecord(unreadSeries[0], r));
+  ASSERT_TRUE(index.readTitle(r, t));
+  EXPECT_EQ(t, "Beta");
 }
 
 TEST_F(LibrarySeriesTest, FindNextInSeriesPrefersSeriesIndexPlusOne) {
