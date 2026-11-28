@@ -117,6 +117,9 @@ void ActivityManager::buildLightPanelContext(light_panel::Context& context) {
       inBook ? static_cast<int>(std::size(IN_BOOK_ACTIONS)) : static_cast<int>(std::size(OUT_OF_BOOK_ACTIONS));
   context.actionCount = std::min(count, light_panel::kMaxActions);
   for (int i = 0; i < context.actionCount; ++i) context.actions[i] = actions[i];
+  if (Frontlight.hasColorTemperature() && context.actionCount < light_panel::kMaxActions) {
+    context.actions[context.actionCount++] = CrossPointSettings::LP_MENU_CANDLE_FADE;
+  }
 }
 
 bool ActivityManager::stepLightPanelAux(const int delta) {
@@ -225,6 +228,13 @@ void ActivityManager::loop() {
   }
 
   // The one gate: every screen, the light panel and the Home gesture read their input below.
+  // Both Candle Fade ticks and lazy page-turn warmth sync run here on the main loop so all
+  // Frontlight hardware and candle state access stays single-task.
+  frontlight::tickCandleFade(millis());
+  if (currentActivity && currentActivity->isReaderActivity() && renderPassCompleted != lastWarmthSyncRenderPass) {
+    lastWarmthSyncRenderPass = renderPassCompleted;
+    frontlight::syncScheduledWarmth();
+  }
   if (quickLocked) {
     if (requestedUpdate.exchange(false) && renderTaskHandle) xTaskNotify(renderTaskHandle, 1, eIncrement);
     return;
@@ -703,6 +713,8 @@ bool ActivityManager::runBoundAction(const uint8_t function) {
       SETTINGS.saveToFile();
       return true;
     }
+    case CrossPointSettings::LP_MENU_CANDLE_FADE:
+      return frontlight::toggleCandleFade(millis());
     case CrossPointSettings::LP_MENU_NIGHT_MODE: {
       SETTINGS.screenInverted = SETTINGS.screenInverted ? 0 : 1;
       SETTINGS.saveToFile();
