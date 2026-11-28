@@ -511,6 +511,10 @@ static_assert(clock_zones::UTC_INDEX == 17, "CrossPointSettings::clockTimezone d
                          {StrId::STR_MENU_STYLE_LIST, StrId::STR_MENU_STYLE_TOOLBAR}, "readerMenuStyle",
                          StrId::STR_CAT_READER));
 
+  emit(SettingInfo::Enum(StrId::STR_NIGHT_MODE_IMAGES, &CrossPointSettings::nightModeImages,
+                         {StrId::STR_NIGHT_IMAGES_NORMAL, StrId::STR_NIGHT_IMAGES_INVERT}, "nightModeImages",
+                         StrId::STR_CAT_READER));
+
   // --- Controls ---
   emit(SettingInfo::Enum(
       StrId::STR_SIDE_BTN_LAYOUT, &CrossPointSettings::sideButtonLayout,
@@ -715,8 +719,22 @@ static_assert(clock_zones::UTC_INDEX == 17, "CrossPointSettings::clockTimezone d
   emit(SettingInfo::Enum(StrId::STR_BOOK_TITLE, &CrossPointSettings::sbBookTitlePos, anchorPositions, "sbBookTitlePos",
                          StrId::STR_CUSTOMISE_STATUS_BAR));
 
+  emit(SettingInfo::Enum(StrId::STR_AUTHOR, &CrossPointSettings::sbAuthorPos, anchorPositions, "sbAuthorPos",
+                         StrId::STR_CUSTOMISE_STATUS_BAR));
+
   emit(SettingInfo::Toggle(StrId::STR_TRUNCATE_TITLE, &CrossPointSettings::sbTitleTruncate, "sbTitleTruncate",
                            StrId::STR_CUSTOMISE_STATUS_BAR));
+
+  emit(SettingInfo::Enum(StrId::STR_SB_FONT_SIZE, &CrossPointSettings::sbFontSize,
+                         {StrId::STR_SB_FONT_10PT, StrId::STR_SB_FONT_12PT, StrId::STR_SB_FONT_READING_SMALL},
+                         "sbFontSize", StrId::STR_CUSTOMISE_STATUS_BAR));
+
+  emit(SettingInfo::Enum(StrId::STR_SB_DIVIDER, &CrossPointSettings::sbDivider,
+                         {StrId::STR_STATE_OFF, StrId::STR_SB_DIVIDER_HAIRLINE}, "sbDivider",
+                         StrId::STR_CUSTOMISE_STATUS_BAR));
+
+  emit(SettingInfo::Toggle(StrId::STR_SB_HIDE_TOP_CHAPTER_START, &CrossPointSettings::sbHideTopOnChapterStart,
+                           "sbHideTopOnChapterStart", StrId::STR_CUSTOMISE_STATUS_BAR));
 
   emit(SettingInfo::Enum(StrId::STR_PAGE_IN_CHAPTER, &CrossPointSettings::sbPagePos, anchorPositions, "sbPagePos",
                          StrId::STR_CUSTOMISE_STATUS_BAR));
