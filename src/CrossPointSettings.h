@@ -243,6 +243,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   static constexpr auto LP_MENU_PREV_CHAPTER = bound_action::LP_MENU_PREV_CHAPTER;
   static constexpr auto LP_MENU_CALM_MODE = bound_action::LP_MENU_CALM_MODE;
   static constexpr auto LP_MENU_RETURN = bound_action::LP_MENU_RETURN;
+  static constexpr auto LP_MENU_CANDLE_FADE = bound_action::LP_MENU_CANDLE_FADE;
   static constexpr auto LONG_PRESS_MENU_FUNCTION_COUNT = bound_action::LONG_PRESS_MENU_FUNCTION_COUNT;
 
   // The three buttons the Buttons screen binds, in the order it lists them. Left and
@@ -709,6 +710,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Sized to DictionaryRegistry::MAX_NAME_BYTES (static_assert in SettingsList.h): a UTF-8 folder name takes
   // up to 3 bytes per character, and a name stored cut short no longer names a folder.
   char dictionaryName[128] = "";
+  // Search other installed dictionaries when the selected one returns NotFound (0 = off, 1 = on).
+  uint8_t dictionaryFallback = 0;
   // Fast Unlock (0 = off by default). When off, waking from a painted sleep face runs a
   // clearing pass (matching CrossPoint) so the wallpaper does not ghost onto the first page.
   // When on, skips the clearing pass (DriveAll FAST) and shortens the X3/X4 ladder settle.
@@ -770,12 +773,49 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // The top of the brightness range, wherever brightness is set (the light panel's
   // track runs 0 to this). 30 by default: past it the light is too bright to read by.
   uint8_t frontlightMaxBrightness = 30;
-  // Brings a stored brightness within the maximum. Called on boot and whenever either
-  // value changes, so every place that applies the light sees a capped value.
+  // Brings stored day and night brightness within the maximum. Called on boot and whenever
+  // either value changes, so every place that applies the light sees a capped value.
   void clampFrontlightBrightness() {
     if (frontlightBrightness > frontlightMaxBrightness) frontlightBrightness = frontlightMaxBrightness;
+    if (nightFrontlightBrightness > frontlightMaxBrightness) nightFrontlightBrightness = frontlightMaxBrightness;
   }
   uint8_t frontlightWarmth = 50;  // 0 = cool .. 100 = warm; ignored without warm/cold LEDs
+  // Separate brightness/warmth pair used while Night Mode (screenInverted) is active.
+  // Uncustomized (0) inherits the day pair until the reader adjusts the light in Night Mode,
+  // seeding both fields from day values so upgrading never surprises an existing Night Mode user.
+  uint8_t nightFrontlightCustomized = 0;
+  uint8_t nightFrontlightBrightness = 60;
+  uint8_t nightFrontlightWarmth = 50;
+  uint8_t activeFrontlightBrightness() const {
+    return (screenInverted && nightFrontlightCustomized) ? nightFrontlightBrightness : frontlightBrightness;
+  }
+  uint8_t activeFrontlightWarmth() const {
+    return (screenInverted && nightFrontlightCustomized) ? nightFrontlightWarmth : frontlightWarmth;
+  }
+  void setActiveFrontlightBrightness(const uint8_t value) {
+    if (screenInverted) {
+      if (!nightFrontlightCustomized) {
+        nightFrontlightBrightness = frontlightBrightness;
+        nightFrontlightWarmth = frontlightWarmth;
+        nightFrontlightCustomized = 1;
+      }
+      nightFrontlightBrightness = value;
+    } else {
+      frontlightBrightness = value;
+    }
+  }
+  void setActiveFrontlightWarmth(const uint8_t value) {
+    if (screenInverted) {
+      if (!nightFrontlightCustomized) {
+        nightFrontlightBrightness = frontlightBrightness;
+        nightFrontlightWarmth = frontlightWarmth;
+        nightFrontlightCustomized = 1;
+      }
+      nightFrontlightWarmth = value;
+    } else {
+      frontlightWarmth = value;
+    }
+  }
   uint8_t frontlightOn = 0;
   // Bring the light back by itself on wake. On by default, as in CrossPoint (Diogo,
   // 2026-11-18). Brightness and warmth are remembered either way. See FrontlightBootPolicy.h.
