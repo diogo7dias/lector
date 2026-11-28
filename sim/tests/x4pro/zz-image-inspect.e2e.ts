@@ -79,14 +79,16 @@ test('full-screen image viewer opens by long-press and menu, rotates wide images
   // LandscapeClockwise) exits the viewer and restores the reader page cleanly.
   await post('/swipe/240/790/240/500');
   await expect.poll(() => ink(0, 0, 480, 740), { timeout: 30_000 }).toBe(pageInk);
+  await settle(); // the image page's grey pass follows the frame the poll saw
 
   // Also verify "Inspect Image" opens the viewer from Reader Menu > Navigate.
   await tapOnce(240, 400); // open Reader Menu
   await expect(activity).toHaveText('EpubReaderMenu', { timeout: 30_000 });
   const menuInk = await ink(0, 0, 480, 740);
   const beforeMenuInspect = (await log()).length;
-  await tapOnce(100, 158); // expand Navigate (Select Chapter, Go to %, Go to Paragraph, Toggle Bookmark, Inspect Image)
-  await tapOnce(100, 358); // Inspect Image
+  // Navigate opens expanded: Select Chapter, Go to %, Go to Page, Go to Paragraph, Toggle
+  // Bookmark, Inspect Image.
+  await tapOnce(100, 398); // Inspect Image
   await expect(activity).toHaveText('EpubImageInspect', { timeout: 30_000 });
   await expect.poll(async () => (await log()).slice(beforeMenuInspect), { timeout: 30_000 }).toContain('Entering activity: EpubImageInspect');
   await settle();
