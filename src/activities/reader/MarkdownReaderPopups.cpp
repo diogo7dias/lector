@@ -64,10 +64,12 @@ void MarkdownReaderActivity::openReaderSettings() {
 }
 
 void MarkdownReaderActivity::openReadingThemes() {
+  // No Send row, as in the TXT reader: nothing here releases the book for the radio.
   startActivityForResult(
-      makeUniqueNoThrow<ReaderPresetsActivity>(renderer, mappedInput, prefs_), [this](const ActivityResult& res) {
+      makeUniqueNoThrow<ReaderPresetsActivity>(renderer, mappedInput, prefs_, /*inBook=*/true, /*canSendNearby=*/false),
+      [this](const ActivityResult& res) {
         const auto* pr = res.isCancelled ? nullptr : std::get_if<PresetResult>(&res.data);
-        const ReaderPreset* preset = pr ? READER_PRESETS.get(pr->index) : nullptr;
+        const ReaderPreset* preset = pr && !pr->sendNearby ? READER_PRESETS.get(pr->index) : nullptr;
         if (!preset) {
           requestUpdate();
           return;

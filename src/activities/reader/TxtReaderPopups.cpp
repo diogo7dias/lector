@@ -121,10 +121,13 @@ void TxtReaderActivity::openReaderSettings() {
 }
 
 void TxtReaderActivity::openReadingThemes() {
-  startActivityForResult(makeUniqueNoThrow<ReaderPresetsActivity>(renderer, mappedInput, prefs_),
+  // No Send row: this reader has no path that releases the book for the radio, and a send
+  // result would read here as "apply theme 0".
+  startActivityForResult(makeUniqueNoThrow<ReaderPresetsActivity>(renderer, mappedInput, prefs_, /*inBook=*/true,
+                                                                  /*canSendNearby=*/false),
                          [this](const ActivityResult& res) {
                            const auto* pr = res.isCancelled ? nullptr : std::get_if<PresetResult>(&res.data);
-                           const ReaderPreset* preset = pr ? READER_PRESETS.get(pr->index) : nullptr;
+                           const ReaderPreset* preset = pr && !pr->sendNearby ? READER_PRESETS.get(pr->index) : nullptr;
                            if (!preset) {
                              requestUpdate();
                              return;
