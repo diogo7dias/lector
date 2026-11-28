@@ -24,7 +24,7 @@ constexpr unsigned long HOLD_ACTIONS_MS = 700;
 bool LibraryActivity::isGridMode() const { return SETTINGS.libraryViewMode == CrossPointSettings::LIBRARY_VIEW_GRID; }
 
 void LibraryActivity::render(RenderLock&& lock) {
-  if (!isGridMode() || bookCount == 0) {
+  if (!gridShown()) {
     UiListActivity::render(std::move(lock));
     return;
   }

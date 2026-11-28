@@ -210,9 +210,15 @@ The Home screen is the entry point. It lists the books you have been reading, an
 
 **Settings > Controls > Home Back Button** decides what **Back** does here: nothing, resume
 the current book, or open **Sortes**.
-Resume remains the default. Sortes opens a randomly chosen finished EPUB at a random page:
-a book counts as finished when its saved library badge is 100% (Read), wherever it is filed.
-The footer says **No read books** and does nothing when none qualify.
+Resume remains the default. Pressing **Back** with Sortes enabled opens a three-mode picker,
+drawing books in a single sequential read from the CLX v2 library index when present:
+
+- **Classic** — opens a randomly chosen finished EPUB (100% / Read) at a random page, leaving
+  saved reading position, Read status, filing and recents untouched.
+- **Unread Roulette** — draws a random unread book and shows its title, author, and synopsis with
+  **Start** and **Roll Again** actions.
+- **Flashback** — draws a random saved quote from `/My Clippings.txt` with **Jump to Book** (when
+  the book is on the card) and **Roll Again**.
 
 Back or sleep ends the visit. Sortes leaves the saved reading position, Read status, filing
 and recents untouched. Quotes and bookmarks can still be saved deliberately, and the reader
@@ -235,14 +241,23 @@ not the folders Lector keeps for itself (`/sleep`, `/fonts` and the like) or hid
 
 Open the **Quick Panel** while in Library to change **Sort** (**Title**, **Author**, **Recently
 Added** or **Last Read**), **Filter** (**All**, **Reading**, **Unread** or **Read**), and **View**
-(**List** default, or **Grid**: 3x3 covers on X4 Pro, 2x3 on X3/X4). Each cover tile shows a thin
-progress bar beneath it and a **Read** ribbon once finished. Cover thumbnails (`132x196` `thumb.bmp`)
-are generated lazily when a book opens in Grid mode (or downsampled when `cover.bmp` is built), and
-books without a thumbnail show an instant typographic card so scrolling never stalls; a failed cover
-decode is recorded so it is not retried on every open. Hold **Confirm** on a book (on the X4 Pro,
-press and hold the row) for **Book Info** (EPUB only), **Mark Read** or **Mark Unread**, and
-**Delete**. In Grid mode, search is reachable from the **Search** icon in the header (touch) or the
-**Search** tile in the Quick Panel.
+(**List** default, or **Grid**: 3x3 covers on X4 Pro, 2x3 on X3/X4). Use the
+**Books | Authors | Series** switcher at the bottom of Library (tap a tab on touch devices, or press
+**Left** / **Right** from the top row or an Authors/Series list on button-only devices) to browse by
+author or by EPUB series (`calibre:series` / `series_index` and EPUB3 `belongs-to-collection` /
+`group-position`), sorted in reading order with `#N` numbers. When finishing a book in a series, the
+end-of-book screen suggests the next book in the series first. Hold
+**Confirm** on a book (on the X4 Pro, press and hold the row) for **Book Info** (EPUB only),
+**Mark Read** or **Mark Unread**, and **Delete**.
+
+**Grid** replaces the book list on the **Books** tab; Authors and Series stay lists, and the tab
+switcher is shown in **List** view only, so set **View** to **List** to reach them. Each cover tile
+shows a thin progress bar beneath it and a **Read** ribbon once finished. Cover thumbnails
+(`132x196` `thumb.bmp`) are generated lazily when a book opens in Grid mode (or downsampled when
+`cover.bmp` is built), and books without a thumbnail show an instant typographic card so scrolling
+never stalls; a failed cover decode is recorded so it is not retried on every open. In Grid mode,
+search is reachable from the **Search** icon in the header (touch) or the **Search** tile in the
+Quick Panel.
 
 The list is read from an index Lector keeps on the card (`/.crosspoint/lector-library.idx`).
 The first visit after the device starts, and the first one after any book was added, moved,
@@ -488,6 +503,7 @@ with **Navigate** expanded otherwise.
 - **Bookmarks** — the list, shown once the book has one.
 - **Toggle Bookmark** — drop or lift a bookmark on this page.
 - **Footnotes** — shown only in books that have them.
+- **Inspect Image** — shown when the current page holds an image; opens it edge-to-edge with no margins or status bar, rotating wide images 90 degrees. On the X4 Pro, long-pressing (or double-tapping when taps are unassigned) an image opens the viewer directly, and tapping or pressing Confirm toggles 2x zoom with drag or button panning.
 
 ### This Book
 
@@ -849,6 +865,12 @@ for a second and let go to leave the catalog for Home. Where downloads land (**D
 and how they are named (**Filename format**: Author - Title, Title - Author, or Title) are set
 from the OPDS screens and the web interface, not from the on-device Settings menu.
 
+Books already in the download folder carry an **[On card]** tag in the list. Opening a book entry
+shows a detail screen with its author, synopsis (when the feed provides one), and two actions:
+**Download** (stays in the catalog; replaces an existing file atomically once complete) and
+**Download & Read** (restarts into the reader once the download finishes). In addition to EPUB,
+catalogs that serve `.txt`, `.xtc`, or `.xtch` acquisition links are supported.
+
 Catalogs can also be managed from the web interface at `http://<device-ip>/settings`.
 
 ### HTTPS servers and their certificates
@@ -1119,14 +1141,18 @@ choices:
 ### Dictionaries
 
 Lector reads StarDict dictionaries from `/dictionaries/<name>/` on the card. Pick one in
-**Settings > Reader > Dictionary**; the row only appears once a dictionary folder exists.
+**Settings > Reader > Dictionary**; the row only appears once a dictionary folder exists. When
+two or more dictionaries are installed, **Search Fallback Dictionaries** lets a lookup that
+misses in your primary dictionary try the remaining folders in turn automatically.
 
 Look a word up from the in-book menu's **Look Up** row, or bind a hold to **Dictionary** in
 **Settings > Controls**. On a touch screen, hold the word itself for half a second and lift:
 its definition opens straight away, and Back returns to the page. To look up a phrase, hold
 its first word, drag to its last, and tap **Look Up** (see **Quotes**). A long definition turns pages
 with the same taps and side swipes as a book page, under **Touch Reader Controls**. A word with several entries in
-the dictionary shows all of them, each under its own headword. Setup and usage
+the dictionary shows all of them, each under its own headword. Press **Save Word** (Confirm) on
+a definition to append `word`, `headword`, `snippet`, `book` and `date` as a tab-separated row
+to `/vocabulary.tsv` at the root of the card for Anki import. Setup and usage
 are covered in [docs/dictionary.md](./docs/dictionary.md).
 
 ---
