@@ -180,6 +180,12 @@ void EpubReaderActivity::loop() {
       case EndOfBookOptions::Action::OpenBook:
         activityManager.goToReader(openPath);
         return;
+      case EndOfBookOptions::Action::SyncProgress:
+        launchKOReaderSync();
+        return;
+      case EndOfBookOptions::Action::ViewQuotes:
+        openQuotesViewer();
+        return;
       case EndOfBookOptions::Action::GoHome:
         onGoHome();
         return;
@@ -268,6 +274,8 @@ void EpubReaderActivity::loop() {
     SETTINGS.saveToFile();
   }
 
+  const bool eobOwnsMenu = atEndOfBook && endOfBookOptions.menuActive();
+
   auto hitPageImage = [this](const int x, const int y) -> int {
     for (size_t i = 0; i < currentPageImages.size(); ++i) {
       const auto& r = currentPageImages[i].bounds;
@@ -280,7 +288,7 @@ void EpubReaderActivity::loop() {
 
   int holdX = 0;
   int holdY = 0;
-  if (mappedInput.wasScreenLongPress(holdX, holdY, /*keepContact=*/true)) {
+  if (!eobOwnsMenu && mappedInput.wasScreenLongPress(holdX, holdY, /*keepContact=*/true)) {
     const int imgIdx = hitPageImage(holdX, holdY);
     if (imgIdx >= 0) {
       gpio.suppressTouchContact();
@@ -308,7 +316,7 @@ void EpubReaderActivity::loop() {
   // either input on the same pass.
   const auto touch =
       ReaderUtils::detectTouchPageTurn(renderer, mappedInput, reader_touch::isRtlLanguage(epub->getLanguage().c_str()));
-  if (ReaderUtils::isTouchMenuGesture(renderer, mappedInput, touch.menu)) {
+  if (!eobOwnsMenu && ReaderUtils::isTouchMenuGesture(renderer, mappedInput, touch.menu)) {
     openReaderMenu();
     return;
   }
@@ -325,9 +333,10 @@ void EpubReaderActivity::loop() {
   }
 
   const bool confirmHasHold = SETTINGS.longPressMenuFunction != CrossPointSettings::LP_MENU_DISABLED;
-  const bool confirmEdge = confirmHasHold
-                               ? confirmLatch_.release(mappedInput.wasReleased(MappedInputManager::Button::Confirm))
-                               : mappedInput.wasPressed(MappedInputManager::Button::Confirm);
+  const bool confirmEdge =
+      !eobOwnsMenu &&
+      (confirmHasHold ? confirmLatch_.release(mappedInput.wasReleased(MappedInputManager::Button::Confirm))
+                      : mappedInput.wasPressed(MappedInputManager::Button::Confirm));
   if (confirmEdge) {
     if (ignoreNextConfirmRelease) {
       ignoreNextConfirmRelease = false;
