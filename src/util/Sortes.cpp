@@ -37,6 +37,15 @@ bool equalsNoCase(const std::string_view a, const std::string_view b) {
   return true;
 }
 
+// Lector's own quote files are text files on the card, never opened as books, so they
+// read as unread forever: the clippings file (quote_text::CLIPPINGS_PATH) and each
+// book's <book>_QUOTES.txt. Unread Roulette must not offer them.
+bool isQuoteFile(const std::string_view path) {
+  constexpr std::string_view clippings = "/My Clippings.txt";
+  constexpr std::string_view sidecar = "_QUOTES.txt";
+  return path == clippings || (path.size() > sidecar.size() && path.substr(path.size() - sidecar.size()) == sidecar);
+}
+
 std::string stemOfPath(const std::string_view path) {
   const size_t slash = path.find_last_of('/');
   std::string_view name = slash == std::string_view::npos ? path : path.substr(slash + 1);
@@ -76,6 +85,7 @@ bool drawFromClixIndex(const bool wantUnread, std::string& pathOut, std::string*
       const std::string_view pathSv(path);
       if (!wantUnread && !FsHelpers::hasEpubExtension(pathSv)) continue;
       if (wantUnread && !FsHelpers::hasEpubExtension(pathSv) && !FsHelpers::hasTextBookExtension(pathSv)) continue;
+      if (wantUnread && isQuoteFile(pathSv)) continue;
       if (!Storage.exists(path.c_str())) continue;
       if (below(++count, random) == 0) {
         chosenRec = r;
@@ -143,7 +153,9 @@ ScanResult walkLibrary(const bool wantUnread, std::string& selected, Random rand
       book_progress::Marker marker;
       const bool hasMarker = book_progress::readForBook(scan->path, marker);
       if (wantUnread) {
-        if (!hasMarker && below(++scan->count, random) == 0) std::strcpy(scan->chosen, scan->path);
+        if (!hasMarker && !isQuoteFile(scan->path) && below(++scan->count, random) == 0) {
+          std::strcpy(scan->chosen, scan->path);
+        }
       } else if (hasMarker && consider(marker.percent, scan->count, random)) {
         std::strcpy(scan->chosen, scan->path);
       }

@@ -178,6 +178,18 @@ TEST(SortesWiring, EntryExitSleepAndMenuWritesAreGated) {
   EXPECT_NE(source.find("MenuAction::DELETE_CACHE ||"), std::string::npos);
 }
 
+TEST_F(SortesTest, UnreadRouletteNeverOffersLectorsQuoteFiles) {
+  // No index on the card: the walk. Both files are text, never opened, so "unread".
+  put("/My Clippings.txt", "clip");
+  put("/books/Dune_QUOTES.txt", "quote");
+  sortes::UnreadPick pick;
+  EXPECT_EQ(sortes::findUnreadBook(pick, randomWord), sortes::ScanResult::Empty);
+  put("/books/notes.txt", "book");
+  for (int i = 0; i < 20; ++i) {
+    ASSERT_EQ(sortes::findUnreadBook(pick, randomWord), sortes::ScanResult::Found);
+    EXPECT_EQ(pick.path, "/books/notes.txt");
+  }
+}
 TEST_F(SortesTest, DrawsFinishedUnreadAndByTitleFromClxV2Index) {
   put("/finished.epub", "book");
   put("/unread.epub", "book");
