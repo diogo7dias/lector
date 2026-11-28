@@ -292,6 +292,7 @@ add_subdirectory(busy_wait_isr)
 add_subdirectory(idle_sleep_policy)
 add_subdirectory(end_of_book)
 add_subdirectory(touch_sleep_policy)
+add_subdirectory(async_page_turn)
 
 if(LECTOR_FUZZ)
   add_subdirectory(fuzz)

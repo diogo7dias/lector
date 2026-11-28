@@ -46,6 +46,8 @@ class HalDisplay {
   void displayBufferAsync(RefreshMode mode = RefreshMode::FAST_REFRESH);
   // Block until a pending deferred refresh completes (no-op when none is).
   void waitRefreshComplete();
+  // Fast inline check used by GfxRenderer's framebuffer write barrier.
+  bool isAsyncRefreshPending() const { return pendingAsync; }
   // True when displayBufferAsync() genuinely overlaps (panel driver defers);
   // false where it falls back to a blocking refresh.
   bool supportsAsyncRefresh() const;
@@ -130,6 +132,9 @@ class HalDisplay {
 
   // An async refresh has been started and waitRefreshComplete() has not yet seen it end.
   bool pendingAsync = false;
+  // On SSD1677 single-buffer async FAST, the driver skips its post-waveform RED RAM sync;
+  // waitRefreshComplete() resyncs RED from the untouched framebuffer before the next diff.
+  bool pendingAsyncBaselineSync = false;
   // True once any refresh has finished since boot.
   bool refreshCompleted = false;
 };
