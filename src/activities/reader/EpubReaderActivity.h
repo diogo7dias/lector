@@ -198,6 +198,8 @@ class EpubReaderActivity final : public Activity, private EpubReaderState {
   void launchNearbyPositionSync();
   // Sends this book's own file to another reader over ESP-NOW.
   void launchNearbyBookSend();
+  // Sends the saved Reading Themes bundle to another reader over ESP-NOW.
+  void launchNearbyThemesSend();
   void applyOrientation(uint8_t orientation);
   // Per-book reader settings (#9).
   std::string readerOverridePath() const;
@@ -249,7 +251,12 @@ class EpubReaderActivity final : public Activity, private EpubReaderState {
   bool isCurrentPageBookmarked() const;
   void addBookmark();
 
-  // Footnote navigation
+  // Footnote navigation and pop-up card (EpubReaderActivityFootnotePopup.cpp)
+  void computeFootnoteBoxes(const Page& page, int marginLeft, int marginTop, int fontId);
+  bool openFootnotePopup(const FootnoteEntry& entry);
+  void closeFootnotePopup(bool repaint);
+  void paintFootnotePopup();
+  bool handleFootnotePopupInput();
   void navigateToHref(const std::string& href, bool savePosition = false);
   void restoreSavedPosition();
 

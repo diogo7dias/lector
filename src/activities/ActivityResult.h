@@ -81,6 +81,7 @@ struct NetworkModeResult {
 
 struct FootnoteResult {
   std::string href;
+  int index = -1;
 };
 
 struct FilePathResult {
@@ -92,6 +93,7 @@ struct FilePathResult {
 // disagree if the screen edited it on the way out.
 struct PresetResult {
   size_t index = 0;
+  bool sendNearby = false;
 };
 
 using ResultVariant =

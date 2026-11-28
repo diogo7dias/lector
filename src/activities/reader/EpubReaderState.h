@@ -11,6 +11,8 @@
 
 #include "BookmarkEntry.h"
 #include "EndOfBookOptions.h"
+#include "FootnoteHitTest.h"
+#include "FootnotePopupUi.h"
 #include "ImageInspectLayout.h"
 #include "LinkBackStack.h"
 #include "ReaderEdgeSlider.h"
@@ -248,6 +250,20 @@ struct EpubReaderState {
   };
   std::vector<PageImageRef> currentPageImages;
   image_inspect::DoubleTapTracker imageDoubleTap;
+  // Touch hit boxes for the current page's footnote links (empty on non-touch boards).
+  std::vector<footnote_hit::HitBox> currentPageFootnoteBoxes;
+  // Footnote pop-up sheet over the live page; heap-resident only while open.
+  std::unique_ptr<FootnotePopupUi> footnotePopupUi;
+  bool footnotePopupOpen = false;
+  bool footnotePopupPaintOnly = false;
+  bool footnotePopupCanJump = false;
+  int footnotePopupPage = 0;
+  int pendingFootnotePopupIndex = -1;
+  // The reader menu to reopen when the card its Footnotes row opened closes by Back.
+  MenuReturn footnotePopupMenuReturn;
+  std::string footnotePopupTitle;
+  std::string footnotePopupHref;
+  std::vector<std::string> footnotePopupLines;
   using SavedPosition = link_stack::Position;
   static constexpr int MAX_FOOTNOTE_DEPTH = 3;
   SavedPosition savedPositions[MAX_FOOTNOTE_DEPTH] = {};

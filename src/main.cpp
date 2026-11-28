@@ -59,6 +59,7 @@
 #include "util/CredentialBundle.h"
 #include "util/DoubleClickDetector.h"
 #include "util/LowBatteryPolicy.h"
+#include "util/PresetBundle.h"
 #include "util/ScreenshotUtil.h"
 #include "util/TouchSleepPolicy.h"
 
@@ -453,7 +454,8 @@ void setup() {
 
   // A credential bundle left by a power cut or a crash mid-share still holds every
   // WiFi and OPDS password in the clear. No screen is open yet, so none is in use.
-  for (const char* bundle : {credential_bundle::STAGING_PATH, credential_bundle::LEGACY_PATH}) {
+  for (const char* bundle :
+       {credential_bundle::STAGING_PATH, credential_bundle::LEGACY_PATH, preset_bundle::STAGING_PATH}) {
     for (const std::string& path : {std::string(bundle), FsHelpers::partialPathFor(bundle)}) {
       if (Storage.exists(path.c_str()) && Storage.remove(path.c_str())) {
         LOG_INF("MAIN", "Removed stale credential bundle %s", path.c_str());
@@ -1151,7 +1153,10 @@ void loop() {
     // This costs nothing visible: no flash, no waveform, and the next paint brings the
     // rails back up by itself. Repeat calls are free, so no "already off" flag is kept
     // here — the driver holds that state and returns immediately when it is already down.
-    if (idleMs >= HalPowerManager::IDLE_PANEL_POWER_OFF_MS) display.powerOffPanel();
+    if (idleMs >= HalPowerManager::IDLE_PANEL_POWER_OFF_MS) {
+      RenderLock lock(RenderLock::TryOnly{});
+      if (lock.owns()) display.powerOffPanel();
+    }
 
     if (idleMs >= HalPowerManager::IDLE_POWER_SAVING_MS) {
       // If we've been inactive for a while, increase the delay to save power

@@ -48,7 +48,12 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
   // its own SD pass after the scope ends.
   renderStatusBar();
   scope.endScanAndPrewarm();
+  computeFootnoteBoxes(*page, orientedMarginLeft, orientedMarginTop, fontId);
   const auto tPrewarm = millis();
+
+  // Clear after scan and SD prewarm so a rapid turn overlaps them with a previous
+  // in-flight refresh before clearScreen() waits for the panel to finish.
+  renderer.clearScreen();
 
   // Images: Display (B/W) or Night mode (inverted display skips the hardware grayscale pass):
   // dither images to two levels in the BW pass and skip the grayscale pass.
@@ -110,7 +115,7 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
     // Match CrossPoint: image pages use one base refresh before the grayscale pass.
     // FAST leaves the panel receptive to the gray waveform; pending cleanup still honors
     // the scheduled/manual HALF refresh.
-    renderer.displayBuffer(cleanImageBasePending ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
+    renderer.displayBufferAsync(cleanImageBasePending ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
     // The grayscale pass below leaves gray charge in the image region that a plain
     // fast diff on the next page can't clear, so force the next ordinary page onto the
     // HALF ghost-cleanup path.
