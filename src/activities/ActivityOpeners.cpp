@@ -69,7 +69,7 @@ uint64_t ActivityManager::backTrail(const bool withTop) const {
 }
 
 void ActivityManager::followBackTrail(const uint64_t word) {
-  const back_trail::Trail trail = back_trail::unpack(word, static_cast<uint8_t>(Opener::KOReaderSettings),
+  const back_trail::Trail trail = back_trail::unpack(word, static_cast<uint8_t>(Opener::SettingsReadingThemes),
                                                      static_cast<uint8_t>(HomeMenuItem::QUICK_PANEL));
   openers.clear();
   for (int i = 0; i < trail.count; ++i) {

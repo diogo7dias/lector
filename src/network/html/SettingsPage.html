@@ -882,6 +882,8 @@
       showMessage('Choose a JSON file to import first', true);
       return;
     }
+    // The device replaces its whole list with the file's, so a short file deletes themes.
+    if (!confirm('Import replaces every reading theme saved on the device. Continue?')) return;
     try {
       const text = await input.files[0].text();
       JSON.parse(text);

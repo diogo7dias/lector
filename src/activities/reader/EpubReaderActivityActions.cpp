@@ -259,6 +259,7 @@ void EpubReaderActivity::launchNearbyBookSend() {
 }
 
 void EpubReaderActivity::launchNearbyThemesSend() {
+  if (blockSortesAction()) return;
   if (READER_PRESETS.getCount() == 0) {
     requestUpdate();
     return;
