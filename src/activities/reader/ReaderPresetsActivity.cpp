@@ -32,7 +32,7 @@ size_t ReaderPresetsActivity::presetCount() const { return READER_PRESETS.getCou
 
 bool ReaderPresetsActivity::hasSaveRow() const { return !READER_PRESETS.isFull(); }
 
-bool ReaderPresetsActivity::hasSendRow() const { return presetCount() > 0; }
+bool ReaderPresetsActivity::hasSendRow() const { return canSendNearby_ && presetCount() > 0; }
 
 int ReaderPresetsActivity::rowCount() const {
   return static_cast<int>(presetCount()) + (hasSaveRow() ? 1 : 0) + (hasSendRow() ? 1 : 0);

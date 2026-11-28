@@ -17,8 +17,11 @@
 class ReaderPresetsActivity final : public UiListActivity {
  public:
   ReaderPresetsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, const ReaderPrefs& currentPrefs,
-                        bool inBook = true)
-      : UiListActivity("ReaderPresets", renderer, mappedInput), currentPrefs(currentPrefs), inBook_(inBook) {}
+                        bool inBook = true, bool canSendNearby = true)
+      : UiListActivity("ReaderPresets", renderer, mappedInput),
+        currentPrefs(currentPrefs),
+        inBook_(inBook),
+        canSendNearby_(canSendNearby) {}
 
   void onExit() override;
 
@@ -40,6 +43,8 @@ class ReaderPresetsActivity final : public UiListActivity {
   // mark is compared against.
   ReaderPrefs currentPrefs;
   bool inBook_ = true;
+  // False for an opener that cannot hand its book to the radio (the TXT reader): no Send row.
+  bool canSendNearby_ = true;
 
   OptionPopup optionPopup;
 
