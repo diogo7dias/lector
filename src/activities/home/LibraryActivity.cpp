@@ -76,7 +76,9 @@ void LibraryActivity::onEnter() {
     const auto savedTab = APP_STATE.libraryTab < static_cast<uint8_t>(LibraryTab::Count)
                               ? static_cast<LibraryTab>(APP_STATE.libraryTab)
                               : LibraryTab::Books;
-    if (savedTab != LibraryTab::Books && !APP_STATE.libraryGroup.empty()) {
+    if (libraryTabFor(isGridMode(), savedTab) != savedTab) {
+      startRow = 0;  // a row inside an Authors/Series group, not a place in all books
+    } else if (savedTab != LibraryTab::Books && !APP_STATE.libraryGroup.empty()) {
       activeTab = savedTab;
       activeGroup = APP_STATE.libraryGroup;
       groupReturnRow = APP_STATE.libraryGroupRow;

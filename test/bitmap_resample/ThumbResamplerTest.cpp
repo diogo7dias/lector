@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "activities/home/LibraryGridGeometry.h"
+#include "activities/home/LibraryTab.h"
 
 namespace {
 
@@ -100,3 +101,11 @@ TEST(LibraryGridGeometryTest, Uses3x3OnX4ProAnd2x3OnC3) {
 }
 
 }  // namespace
+
+// #637: Grid has no Books | Authors | Series switcher, so it always shows all books.
+TEST(LibraryGridGeometryTest, GridResetsEveryTabToBooksAndListKeepsIt) {
+  for (const auto tab : {LibraryTab::Books, LibraryTab::Authors, LibraryTab::Series}) {
+    EXPECT_EQ(libraryTabFor(/*gridView=*/true, tab), LibraryTab::Books);
+    EXPECT_EQ(libraryTabFor(/*gridView=*/false, tab), tab);
+  }
+}

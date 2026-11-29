@@ -88,11 +88,15 @@ void LibraryActivity::renderGrid() {
     }
   }
   gridVisibleCount = got;
-  gridRenderer.drawPage(renderer, gridLayout, pageBooks, got, gridSelected - pageStart, pageStart,
-                        Storage.bookGeneration());
+  // On touch the frame shows, like a list's selected row, only once a side key moved it.
+  const int selectedInPage = mappedInput.showsSelection() ? gridSelected - pageStart : -1;
+  gridRenderer.drawPage(renderer, gridLayout, pageBooks, got, selectedInPage, pageStart, Storage.bookGeneration());
 
-  const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_OPEN), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
-  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+  // The list's hint band: on the X4 Pro the right pair pages, and Open waits for a frame.
+  ListChrome hints = ch;
+  hints.confirmHint = tr(STR_OPEN);
+  hints.scrolls = total > gridLayout.perPage;
+  drawListChromeBottom(renderer, mappedInput, hints);
   if (bookActionPopup.isActive()) {
     bookActionPopup.render(renderer);
   }
@@ -153,6 +157,21 @@ bool LibraryActivity::handleGridInput() {
       requestUpdate();
     }
     return true;
+  }
+
+  // The touch band's page pair, as on a list (UiListActivity::loop).
+  if (mappedInput.hasTouch()) {
+    const bool up = mappedInput.wasPressed(MappedInputManager::Button::Left);
+    if (up || mappedInput.wasPressed(MappedInputManager::Button::Right)) {
+      mappedInput.suppressHeldButtonRelease();
+      const int next = library_grid::movePage(gridSelected, total, gridLayout.perPage, up ? -1 : 1);
+      if (next != gridSelected) {
+        gridSelected = next;
+        gridCleanPaint = true;
+        requestUpdate();
+      }
+      return true;
+    }
   }
 
   auto move = [this, total](const int delta) {
@@ -239,6 +258,7 @@ bool LibraryActivity::lightPanelStepAux3(const int delta) {
       isGridMode() ? CrossPointSettings::LIBRARY_VIEW_LIST : CrossPointSettings::LIBRARY_VIEW_GRID;
   SETTINGS.saveToFile();
   if (isGridMode()) {
+    switchTab(libraryTabFor(/*gridView=*/true, activeTab));
     gridSelected = std::max(0, nav.selected - headerRows());
     gridCleanPaint = true;
     gridRenderer.invalidateCache();

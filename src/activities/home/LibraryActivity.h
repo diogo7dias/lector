@@ -80,7 +80,7 @@ class LibraryActivity final : public UiListActivity {
   hold_button::Tracker confirmHold;
 
   bool isGridMode() const;
-  // The grid replaces the book list on the Books tab only; Authors and Series stay lists.
+  // Grid is books-only (libraryTabFor): it has no tab switcher and always shows all books.
   bool gridShown() const { return isGridMode() && bookCount > 0 && activeTab == LibraryTab::Books; }
   library::LibrarySort activeSort() const;
   library::LibraryFilter activeFilter() const;
