@@ -5,9 +5,9 @@
 
 # lector
 
-E-reader firmware for the Xteink X3, X4 and X4 Pro.
+E-reader firmware for the Xteink X3, X4 and X4 Pro, and the X4 Classic (untested on a real device, community feedback welcome).
 
-**Install:** [browser flasher](https://diogo7dias.github.io/lector-web/#flash), or download `firmware.bin` (X3 and X4) or `firmware-x4pro.bin` (X4 Pro) from [Releases](https://github.com/diogo7dias/lector/releases), copy it to the SD card, and use Settings → SD Card Firmware Update.
+**Install:** [browser flasher](https://diogo7dias.github.io/lector-web/#flash), or download `firmware.bin` (X3 and X4), `firmware-x4pro.bin` (X4 Pro) or `firmware-x4c.bin` (X4 Classic; the browser flasher does not list it yet) from [Releases](https://github.com/diogo7dias/lector/releases), copy it to the SD card, and use Settings → SD Card Firmware Update.
 
 ### Reading
 

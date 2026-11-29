@@ -343,14 +343,16 @@ static constexpr gpio_num_t X4PRO_CHARGE_STATUS = GPIO_NUM_21;
 
 bool HalPowerManager::supportsChargeWake() {
 #if SOC_PM_SUPPORT_EXT0_WAKEUP
-  return BoardConfig::isX4Pro();
+  // The X4 Classic carries the same STAT line (Free-Ink docs/xteink-x4c-support.md).
+  return BoardConfig::isX4Pro() || BoardConfig::isX4Classic();
 #else
   return false;
 #endif
 }
 
 bool HalPowerManager::isCharging() {
-  // Only the X4 Pro has this line; elsewhere GPIO21 is another pin (UART0 TX on the C3) and must stay untouched.
+  // Only the X4 Pro and X4 Classic have this line; elsewhere GPIO21 is another pin (UART0 TX on the C3) and must stay
+  // untouched.
   if (!supportsChargeWake()) return false;
   // A weak pull-down, so a line the charger leaves floating reads as not charging.
   pinMode(X4PRO_CHARGE_STATUS, INPUT_PULLDOWN);

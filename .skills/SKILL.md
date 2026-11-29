@@ -586,6 +586,9 @@ pio run -t upload && pio device monitor
   firmware's boot probe bit-bangs SCLK/SDA and must log `promoted UC8253 -> UC8279`; the
   page's `controller` field says which driver ran, and the X3 suite checks it on both.
 - `x4`: C3 `default` binary. SSD1677, SPI SD, button ladder.
+- `x4c`: the X4 Classic, `pio run -e x4c` on the S3 machine with `x4c=on` (panel on DC 14 /
+  RST 10 / BUSY 18, no GT911). Six GPIO keys. The flash carries `hw_calib/screenType=3`, so
+  the boot probe keeps the SSD1677; its UC8179 and UC8279 units stay device tests.
 
 `sim/server.py` serves the device as a page (keys, click or drag on the panel to
 touch, `/state`, `/log`, `/ink/x/y/w/h`); the e2e suites (`sim/tests/<board>/`) drive it
@@ -593,8 +596,8 @@ with exact checks (activity, frame count, panel ink).
 
 ```bash
 ./sim/build-qemu.sh                               # once in the main checkout, and after sim/qemu-patches/ change
-pio run -e x4pro && pio run -e default            # the firmware under test
-(cd sim && npm install && npm run test:e2e)       # all boards; or test:e2e:x4pro|x3|x3uc8279|x4
+pio run -e x4pro && pio run -e default && pio run -e x4c  # the firmware under test
+(cd sim && npm install && npm run test:e2e)       # all boards; or test:e2e:x4pro|x3|x3uc8279|x4|x4c
 python3 sim/soak.py x4pro 10 600                  # 10 boots + 600 s idle; exit 1 on hang/reset/crash report
 ```
 

@@ -1,0 +1,97 @@
+From fe9a4da577c488282d3e6b3ba017ebe56cc7471c Mon Sep 17 00:00:00 2001
+From: sim <sim@localhost>
+Date: Sun, 29 Nov 2026 13:30:00 +0000
+Subject: [PATCH] lector sim: Xteink X4 Classic on the S3 machine (x4c=on)
+
+The X4 Classic is the X4 Pro board without touch or frontlight. Its panel
+sits on DC 14, RST 10 and BUSY 18 instead of DC 18, RST 14 and BUSY 6, and
+it has no GT911: GPIO10, the GT911 interrupt on the X4 Pro, is the panel
+reset here. The keys are plain GPIOs the gpio model already drives.
+---
+ hw/xtensa/esp32s3.c | 35 +++++++++++++++++++++++++++--------
+ 1 file changed, 27 insertions(+), 8 deletions(-)
+
+diff --git a/hw/xtensa/esp32s3.c b/hw/xtensa/esp32s3.c
+index cfa3b79..0e56f7b 100644
+--- a/hw/xtensa/esp32s3.c
++++ b/hw/xtensa/esp32s3.c
+@@ -322,6 +322,7 @@ struct Esp32s3MachineState {
+ 
+     Esp32s3SocState esp32s3;
+     DeviceState *flash_dev;
++    bool x4c;          /* lector simulator: Xteink X4 Classic board instead of the X4 Pro */
+ };
+ #define TYPE_ESP32S3_MACHINE MACHINE_TYPE_NAME("esp32s3")
+ 
+@@ -822,7 +823,8 @@ static void esp32s3_machine_init(MachineState *machine)
+     }
+ 
+     /* lector simulator: SPI2 with the Xteink X4 Pro's e-paper panel.
+-     * Pins (BoardConfig.h): panel CS 13, DC 18, RST 14, BUSY 6. The SD card is on SDMMC. */
++     * Pins (BoardConfig.h): panel CS 13, DC 18, RST 14, BUSY 6. The SD card is on SDMMC.
++     * The X4 Classic (x4c=on) wires the same panel to DC 14, RST 10, BUSY 18. */
+     {
+         ss->spi2.gdma = ESP_GDMA(&ss->gdma);
+         sysbus_realize(SYS_BUS_DEVICE(&ss->spi2), &error_fatal);
+@@ -836,9 +838,10 @@ static void esp32s3_machine_init(MachineState *machine)
+         object_property_add_child(OBJECT(machine), "panel", OBJECT(panel));
+         qdev_realize_and_unref(panel, BUS(ss->spi2.spi), &error_fatal);
+         qdev_connect_gpio_out_named(gpio, "pin-out", 13, qdev_get_gpio_in_named(panel, SSI_GPIO_CS, 0));
+-        qdev_connect_gpio_out_named(gpio, "pin-out", 18, qdev_get_gpio_in_named(panel, "dc", 0));
+-        qdev_connect_gpio_out_named(gpio, "pin-out", 14, qdev_get_gpio_in_named(panel, "rst", 0));
+-        qdev_connect_gpio_out_named(panel, "busy", 0, qdev_get_gpio_in_named(gpio, "pin-in", 6));
++        const int dc = ms->x4c ? 14 : 18, rst = ms->x4c ? 10 : 14, busy = ms->x4c ? 18 : 6;
++        qdev_connect_gpio_out_named(gpio, "pin-out", dc, qdev_get_gpio_in_named(panel, "dc", 0));
++        qdev_connect_gpio_out_named(gpio, "pin-out", rst, qdev_get_gpio_in_named(panel, "rst", 0));
++        qdev_connect_gpio_out_named(panel, "busy", 0, qdev_get_gpio_in_named(gpio, "pin-in", busy));
+     }
+ 
+     /* lector simulator: I2C0 with the X4 Pro's shared bus (BoardConfig.h): GT911 touch
+@@ -854,10 +857,14 @@ static void esp32s3_machine_init(MachineState *machine)
+         sysbus_connect_irq(SYS_BUS_DEVICE(i2c), 0,
+                            qdev_get_gpio_in(DEVICE(&ss->intmatrix), ETS_I2C_EXT0_INTR_SOURCE));
+         I2CBus *bus = I2C_BUS(qdev_get_child_bus(i2c, "i2c"));
+-        I2CSlave *touch = i2c_slave_new("gt911", 0x5D);
+-        object_property_add_child(OBJECT(machine), "touch", OBJECT(touch));
+-        i2c_slave_realize_and_unref(touch, bus, &error_fatal);
+-        qdev_connect_gpio_out_named(DEVICE(touch), "irq", 0, qdev_get_gpio_in_named(DEVICE(&ss->gpio), "pin-in", 10));
++        /* The X4 Classic has no touch panel, and GPIO10 is its panel reset. */
++        if (!ms->x4c) {
++            I2CSlave *touch = i2c_slave_new("gt911", 0x5D);
++            object_property_add_child(OBJECT(machine), "touch", OBJECT(touch));
++            i2c_slave_realize_and_unref(touch, bus, &error_fatal);
++            qdev_connect_gpio_out_named(DEVICE(touch), "irq", 0,
++                                        qdev_get_gpio_in_named(DEVICE(&ss->gpio), "pin-in", 10));
++        }
+         I2CSlave *gauge = i2c_slave_new("i2c-regs", 0x63);
+         qdev_prop_set_string(DEVICE(gauge), "init", "0:0d,2:30c0,4:50");
+         i2c_slave_realize_and_unref(gauge, bus, &error_fatal);
+@@ -1042,6 +1049,16 @@ static ram_addr_t esp32s3_fixup_ram_size(ram_addr_t requested_size)
+     return size;
+ }
+ 
++static bool esp32s3_get_x4c(Object *obj, Error **errp)
++{
++    return ESP32S3_MACHINE(obj)->x4c;
++}
++
++static void esp32s3_set_x4c(Object *obj, bool value, Error **errp)
++{
++    ESP32S3_MACHINE(obj)->x4c = value;
++}
++
+ /* Initialize machine type */
+ static void esp32s3_machine_class_init(ObjectClass *oc, void *data)
+ {
+@@ -1052,6 +1069,8 @@ static void esp32s3_machine_class_init(ObjectClass *oc, void *data)
+     mc->default_cpus = 2;
+     mc->default_ram_size = 0;
+     mc->fixup_ram_size = esp32s3_fixup_ram_size;
++    object_class_property_add_bool(oc, "x4c", esp32s3_get_x4c, esp32s3_set_x4c);
++    object_class_property_set_description(oc, "x4c", "Xteink X4 Classic board: panel on DC 14 / RST 10 / BUSY 18, no touch");
+ }
+ 
+ static const TypeInfo esp32s3_info = {
+-- 
+2.43.0
+

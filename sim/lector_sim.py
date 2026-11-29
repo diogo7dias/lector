@@ -5,7 +5,7 @@
     sim.tap(240, 570); sim.press("down")
     sim.screenshot("home.png")
 """
-import os, subprocess, sys, time
+import os, struct, subprocess, sys, time, zlib
 from PIL import Image
 from qmp import Qmp
 
@@ -65,12 +65,49 @@ BOARDS = {
         # Two active-low keys; back and confirm come from the touch panel and its Home key.
         "keys": {"up": 0, "down": 7}, "touch": True,
     },
+    # The X4 Pro board without touch: the S3 machine with the panel on the X4 Classic's pins.
+    # Its boot probe reads the panel's VER on MOSI, which the model never answers, so the
+    # flash carries the factory's hw_calib/screenType=3 (SSD1677), as a real SSD1677 unit does.
+    "x4c": {
+        "qemu": "qemu-system-xtensa",
+        "machine": ["-machine", "esp32s3,x4c=on", "-m", "8M", "-global", "ssi_psram.is_octal=true"],
+        "panel": "ssd1677", "env": "x4c", "chip": "esp32s3", "gpio": "/machine/soc/gpio", "pins": 49, "uarts": 3,
+        "power": 3, "usb": None,
+        "keys": {"up": 0, "down": 7, "left": 5, "right": 2, "confirm": 8, "back": 9},
+        "nvs": {"hw_calib": {"screenType": 3}},
+    },
 }
 
 
 def buttons(board):
     b = BOARDS[board]
     return [*b.get("ladder", {}), *b.get("keys", {}), *(["home"] if b.get("touch") else []), "power"]
+
+
+def nvs_page(namespaces):
+    """One active NVS page (ESP-IDF format v2) holding u8 keys: {namespace: {key: value}}.
+
+    Enough for the factory keys a board carries; the firmware adds its own pages after it."""
+    def entry(ns, key, value):
+        e = bytearray(b"\xff" * 32)
+        e[0:4] = bytes([ns, 0x01, 1, 0xFF])  # namespace index, type u8, span 1, chunk index none
+        e[8:24] = key.encode().ljust(16, b"\0")
+        e[24] = value
+        struct.pack_into("<I", e, 4, zlib.crc32(bytes(e[0:4] + e[8:32]), 0xFFFFFFFF))
+        return e
+    entries = []
+    for index, (ns, keys) in enumerate(namespaces.items(), start=1):
+        entries.append(entry(0, ns, index))
+        entries += [entry(index, key, value) for key, value in keys.items()]
+    page = bytearray(b"\xff" * 4096)
+    header = bytearray(b"\xff" * 32)
+    struct.pack_into("<IIB", header, 0, 0xFFFFFFFE, 0, 0xFE)  # state active, sequence 0, version 2
+    struct.pack_into("<I", header, 28, zlib.crc32(bytes(header[4:28]), 0xFFFFFFFF))
+    page[0:32] = header
+    for i, e in enumerate(entries):
+        page[32 + i // 4] &= ~(1 << (2 * (i % 4))) & 0xFF  # entry state 11 empty, 10 written
+        page[64 + 32 * i:96 + 32 * i] = e
+    return bytes(page)
 
 
 def make_flash(path, board="x4pro"):
@@ -80,9 +117,14 @@ def make_flash(path, board="x4pro"):
     # PlatformIO's venv carries esptool; elsewhere (CI) it is pip-installed next to us.
     py = os.path.expanduser("~/.platformio/penv/bin/python")
     py = py if os.path.exists(py) else sys.executable
+    parts = ["0x0", f"{build}/bootloader.bin", "0x8000", f"{build}/partitions.bin", "0x10000", f"{build}/firmware.bin"]
+    if "nvs" in b:
+        nvs = path + ".nvs.bin"
+        with open(nvs, "wb") as f:
+            f.write(nvs_page(b["nvs"]))
+        parts += ["0x9000", nvs]  # the nvs partition in partitions.csv
     subprocess.run([py, "-m", "esptool", "--chip", b["chip"], "merge-bin", "--fill-flash-size", "16MB",
-                    "-o", path, "0x0", f"{build}/bootloader.bin", "0x8000", f"{build}/partitions.bin",
-                    "0x10000", f"{build}/firmware.bin"], check=True, stdout=subprocess.DEVNULL)
+                    "-o", path, *parts], check=True, stdout=subprocess.DEVNULL)
     return path
 
 

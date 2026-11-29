@@ -5,6 +5,16 @@
 Lector is e-reader firmware for the Xteink X3 and X4. This guide covers the buttons, the
 screens, the in-book menu, and every setting the firmware ships with.
 
+> [!WARNING]
+> **X4 Classic: untested on a real device, community feedback welcome.** The X4 Classic has its
+> own image, `firmware-x4c.bin`; never flash the X3/X4 `firmware.bin` or the X4 Pro image onto
+> it. It works like the X3 and X4 in this guide (keys only, no touch, no frontlight), with the
+> X4 Pro's extras that need no touch: USB Drive, TrueType fonts and Wake on USB Plug-In. Lector
+> learns the panel controller from the panel itself at boot, and falls back to the factory's
+> `hw_calib/screenType` key; a full flash erase loses that key, and an older SSD1677 unit may
+> then show a blank screen. Please report what works and what does not in the
+> [issue tracker](https://github.com/diogo7dias/lector/issues).
+
 A few names on the device and on the SD card still read "CrossPoint", the project Lector
 forked from: the `/.crosspoint` folder on the card, the `crosspoint.local` web address, and
 the CrossPoint Reader plugin for Calibre. Those are written exactly as they appear.
@@ -1552,8 +1562,8 @@ installs. A file that carries a Lector signature that does not match is refused 
 **Invalid firmware file**.
 
 If the device will not boot far enough to reach Settings, hold **Volume Up** together with
-**Power** at boot (**Volume Down** on the X4 Pro, whose Volume Up pin doubles as the chip's
-boot-strap pin). That goes straight to the SD card firmware update screen. If no card is
+**Power** at boot (**Volume Down** on the X4 Pro and X4 Classic, whose Volume Up pin doubles as
+the chip's boot-strap pin). That goes straight to the SD card firmware update screen. If no card is
 mounted, the screen asks for one and keeps trying, so a card swapped in at that point still
 gets you there.
 
