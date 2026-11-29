@@ -556,7 +556,9 @@ TEST(ReaderPrefs, EachVersionStopsBeforeTheFieldTheNextOneAppended) {
   EXPECT_EQ(READER_PREFS_V25_SIZE + 1, READER_PREFS_V28_SIZE);
   EXPECT_EQ(READER_PREFS_V28_SIZE + 1, READER_PREFS_V29_SIZE);
   EXPECT_EQ(READER_PREFS_V29_SIZE + 1, READER_PREFS_V30_SIZE);
-  EXPECT_EQ(READER_PREFS_V30_SIZE + 4, sizeof(ReaderPrefs));
+  EXPECT_EQ(READER_PREFS_V30_SIZE + 4, READER_PREFS_V31_SIZE);
+  EXPECT_EQ(READER_PREFS_V31_SIZE + 1, sizeof(ReaderPrefs));
+  EXPECT_EQ(READER_PREFS_V31_SIZE, readerPrefsRecordSize(31));
   EXPECT_EQ(READER_PREFS_V29_SIZE, readerPrefsRecordSize(29));
   EXPECT_EQ(READER_PREFS_V30_SIZE, readerPrefsRecordSize(30));
   EXPECT_EQ(READER_PREFS_V25_SIZE, readerPrefsRecordSize(25));
@@ -578,7 +580,7 @@ TEST(ReaderPrefs, EachVersionStopsBeforeTheFieldTheNextOneAppended) {
   EXPECT_EQ(READER_PREFS_V11_SIZE, readerPrefsRecordSize(11));
   EXPECT_EQ(READER_PREFS_V12_SIZE, readerPrefsRecordSize(12));
   EXPECT_EQ(sizeof(ReaderPrefs), readerPrefsRecordSize(ReaderPrefs::VERSION));
-  EXPECT_EQ(31, ReaderPrefs::VERSION);
+  EXPECT_EQ(32, ReaderPrefs::VERSION);
   EXPECT_EQ(READER_PREFS_V28_SIZE, readerPrefsRecordSize(28));  // v27/v28 moved meanings, not bytes
 }
 
@@ -812,6 +814,26 @@ TEST(ReaderPrefs, SettleSidecarTakesGlobalBarLayoutKeepingBookSwitches) {
   EXPECT_EQ(3, book.sbBookPctPos);
   EXPECT_EQ(0, book.statusBarEnabled);
   EXPECT_EQ(2, book.sbOffBar);
+}
+
+// A v31 sidecar predates ownStatusBarLayout: it reads back at 0, so the book goes on
+// taking the global bar layout exactly as it did before (#636).
+TEST(ReaderPrefs, AV31RecordKeepsFollowingTheGlobalBar) {
+  ReaderPrefs book;
+  book.sbClockPos = 2;
+  book.ownStatusBarLayout = 1;  // past the v31 record end, so never written below
+  std::stringstream card;
+  const uint8_t ver = 31;
+  card.write(reinterpret_cast<const char*>(&ver), 1);
+  card.write(reinterpret_cast<const char*>(&book), READER_PREFS_V31_SIZE);
+  ReaderPrefs read;
+  uint8_t fromVersion = 0;
+  ASSERT_TRUE(readReaderPrefs(card, read, nullptr, &fromVersion));
+  EXPECT_EQ(0, read.ownStatusBarLayout);
+  ReaderPrefs global;
+  global.sbClockPos = 5;
+  settleSidecarPrefs(read, fromVersion, global);
+  EXPECT_EQ(5, read.sbClockPos);
 }
 
 // Every status bar field survives a trip from a book's look to a block and back, so a

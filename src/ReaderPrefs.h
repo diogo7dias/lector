@@ -126,7 +126,8 @@ struct ReaderPrefs {
   // v30 appends keepHeadingsWithText.
   // v31 appends the status bar designer fields (sbAuthorPos, sbFontSize, sbDivider,
   // sbHideTopOnChapterStart); older sidecars read at their own length and leave them 0.
-  static constexpr uint8_t VERSION = 31;  // v31: status bar designer fields
+  // v32 appends ownStatusBarLayout; an older sidecar leaves it 0 and keeps following global.
+  static constexpr uint8_t VERSION = 32;  // v32: the book keeps a theme's bar layout
 
   // Bring a sidecar written before the current version onto the current reading
   // defaults. Only these values are re-seeded, and only for books that predate them.
@@ -290,6 +291,12 @@ struct ReaderPrefs {
   uint8_t sbDivider = 0;                // SB_DIVIDER_OFF
   uint8_t sbHideTopOnChapterStart = 0;  // off
 
+  // 1 when this book's bar layout came from a Reading Theme applied to it, so reopening
+  // keeps that layout instead of taking global's (settleSidecarPrefs). Editing the bar in
+  // the book clears it, and the book follows the global bar again. In no field list: it
+  // is never copied to or from the global settings. APPENDED LAST.
+  uint8_t ownStatusBarLayout = 0;
+
   // Copy the status bar block from `source`.
   //
   // A sidecar written before v11 stops before that block, so every field would
@@ -366,6 +373,7 @@ inline constexpr size_t READER_PREFS_V25_SIZE = offsetof(ReaderPrefs, paragraphN
 inline constexpr size_t READER_PREFS_V28_SIZE = offsetof(ReaderPrefs, inkWeight);
 inline constexpr size_t READER_PREFS_V29_SIZE = offsetof(ReaderPrefs, keepHeadingsWithText);
 inline constexpr size_t READER_PREFS_V30_SIZE = offsetof(ReaderPrefs, sbAuthorPos);
+inline constexpr size_t READER_PREFS_V31_SIZE = offsetof(ReaderPrefs, ownStatusBarLayout);
 
 // A record older than v12 carries one "Embedded Style" choice, in what is now the text
 // switch. Someone who turned it off wanted the book's own styling gone, so the layout
@@ -484,6 +492,7 @@ inline constexpr size_t readerPrefsRecordSize(const uint8_t version) {
   if (version == 26 || version == 27 || version == 28) return READER_PREFS_V28_SIZE;
   if (version == 29) return READER_PREFS_V29_SIZE;
   if (version == 30) return READER_PREFS_V30_SIZE;
+  if (version == 31) return READER_PREFS_V31_SIZE;
   if (version == ReaderPrefs::VERSION) return sizeof(ReaderPrefs);
   return 0;
 }
@@ -516,9 +525,10 @@ static_assert(READER_PREFS_V25_SIZE == READER_PREFS_V24_SIZE + 1, "v25 adds fill
 static_assert(READER_PREFS_V28_SIZE == READER_PREFS_V25_SIZE + 1, "v26 to v28 add paragraphNumberPlace");
 static_assert(READER_PREFS_V29_SIZE == READER_PREFS_V28_SIZE + 1, "v29 adds inkWeight");
 static_assert(READER_PREFS_V30_SIZE == READER_PREFS_V29_SIZE + 1, "v30 adds keepHeadingsWithText");
-static_assert(sizeof(ReaderPrefs) == READER_PREFS_V30_SIZE + 4,
-              "the v31 status bar designer fields must be the last four bytes: every new field goes "
-              "last, or this firmware misreads every sidecar written by the version before it");
+static_assert(READER_PREFS_V31_SIZE == READER_PREFS_V30_SIZE + 4, "v31 adds the four status bar designer fields");
+static_assert(sizeof(ReaderPrefs) == READER_PREFS_V31_SIZE + 1,
+              "ownStatusBarLayout must be the last byte: every new field goes last, or this "
+              "firmware misreads every sidecar written by the version before it");
 
 // ── The field lists cover the struct ──────────────────────────────────────────
 // Every live byte of ReaderPrefs is either the fixed-width font name or a uint8_t named by
@@ -537,7 +547,7 @@ inline constexpr size_t STATUS_BAR_FIELD_COUNT = 0 READER_STATUS_BAR_FIELDS(CP_C
 inline constexpr size_t READER_PREFS_RETIRED_BYTES = 14;
 static_assert(reader_look::SCREEN_FIELD_COUNT + reader_look::BOOK_FIELD_COUNT + reader_look::STATUS_BAR_FIELD_COUNT +
                       sizeof(ReaderPrefs::sdFontFamilyName) + sizeof(ReaderPrefs::reserved14) +
-                      READER_PREFS_RETIRED_BYTES ==
+                      sizeof(ReaderPrefs::ownStatusBarLayout) + READER_PREFS_RETIRED_BYTES ==
                   sizeof(ReaderPrefs),
               "every ReaderPrefs field must appear in exactly one list in ReaderLookFields.h, or "
               "some copier will silently drop it");
@@ -677,10 +687,13 @@ inline bool wantsBookCss(const ReaderPrefs& p) { return p.embeddedStyle != EMBED
 //   own look. The show/hide switch and the hidden-bar progress bar stay the book's own,
 //   like the quick toggle that sets them. A record older than v11 stops before the block
 //   and takes all of it from global.
+// - Except a book whose bar came from a Reading Theme (ownStatusBarLayout): the theme was
+//   the later choice for this book, so its bar stays (#636).
 inline void settleSidecarPrefs(ReaderPrefs& p, const uint8_t fromVersion, const ReaderPrefs& global) {
   if (p.paragraphNumbering >= reader_defaults::PARAGRAPH_NUMBERING_COUNT) {
     p.paragraphNumbering = reader_defaults::PARAGRAPH_NUMBERING;
   }
+  if (p.ownStatusBarLayout != 0) return;
   const uint8_t enabled = p.statusBarEnabled;
   const uint8_t offBar = p.sbOffBar;
   p.adoptStatusBarFrom(global);

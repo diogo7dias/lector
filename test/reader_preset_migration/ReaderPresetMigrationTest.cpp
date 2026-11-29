@@ -4,6 +4,9 @@
 // change — these tests pin what each missing key must fall back to.
 #include <gtest/gtest.h>
 
+#include <cstring>
+#include <sstream>
+
 #include "ReaderPresetMigration.h"
 #include "util/MarginLink.h"
 
@@ -251,12 +254,44 @@ TEST(ReaderPresetMigration, ThemeWithoutStatusBarKeepsTheBookBar) {
   ReaderPrefs current;
   current.sbClockPos = 3;
   current.statusBarEnabled = 0;
+  current.ownStatusBarLayout = 1;  // the bar an earlier theme gave this book
 
   ReaderPrefs old;  // constructed defaults: what a key-less preset loads as
   reader_preset_migration::keepStatusBarWhenAbsent(false, current, old);
 
   EXPECT_EQ(3, old.sbClockPos);
   EXPECT_EQ(0, old.statusBarEnabled);
+  EXPECT_EQ(1, old.ownStatusBarLayout);
+}
+
+// #636: a theme applied to a book keeps its bar when the book is reopened. Applying
+// writes the book's sidecar; reopening reads it and settles it against a global look
+// whose bar is different. The theme's bar must still be the one on screen.
+TEST(ReaderPresetMigration, ThemeBarSurvivesReopeningTheBook) {
+  ReaderPrefs current;  // the book before the theme, following global
+  ReaderPrefs theme;
+  theme.sbClockPos = 2;
+  theme.sbTitlePos = 0;
+  theme.sbBookTitlePos = 1;
+  theme.sbPagePos = 3;
+  theme.sbDivider = 1;
+  reader_preset_migration::keepStatusBarWhenAbsent(true, current, theme);
+
+  std::stringstream card;
+  writeReaderPrefs(card, theme);
+  ReaderPrefs reopened;
+  uint8_t fromVersion = 0;
+  ASSERT_TRUE(readReaderPrefs(card, reopened, nullptr, &fromVersion));
+
+  ReaderPrefs global;
+  global.sbClockPos = 0;
+  global.sbBookTitlePos = 5;
+  global.sbPagePos = 6;
+  settleSidecarPrefs(reopened, fromVersion, global);
+
+  const StatusBarBlock want = statusBarOf(theme);
+  const StatusBarBlock got = statusBarOf(reopened);
+  EXPECT_EQ(0, std::memcmp(&want, &got, sizeof(StatusBarBlock)));
 }
 
 }  // namespace

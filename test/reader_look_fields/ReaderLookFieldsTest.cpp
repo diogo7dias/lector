@@ -63,9 +63,9 @@ TEST(ReaderLookFields, EveryLivePrefsByteIsNamedByExactlyOneList) {
   // Set sizes, so a name repeated inside one list collapses and fails here.
   EXPECT_EQ(named,
             reader_look::SCREEN_FIELD_COUNT + reader_look::BOOK_FIELD_COUNT + reader_look::STATUS_BAR_FIELD_COUNT);
-  EXPECT_EQ(
-      named + sizeof(ReaderPrefs::sdFontFamilyName) + sizeof(ReaderPrefs::reserved14) + READER_PREFS_RETIRED_BYTES,
-      sizeof(ReaderPrefs));
+  EXPECT_EQ(named + sizeof(ReaderPrefs::sdFontFamilyName) + sizeof(ReaderPrefs::reserved14) +
+                sizeof(ReaderPrefs::ownStatusBarLayout) + READER_PREFS_RETIRED_BYTES,
+            sizeof(ReaderPrefs));
 }
 
 TEST(ReaderLookFields, TheListsDoNotOverlap) {
@@ -103,6 +103,7 @@ TEST(ReaderLookFields, SettingTheWholeListTouchesEveryLiveByte) {
   static_assert(sizeof(retired) / sizeof(retired[0]) == READER_PREFS_RETIRED_BYTES + 1);
   for (size_t i = 0; i < sizeof(ReaderPrefs); ++i) {
     if (std::find(std::begin(retired), std::end(retired), i) != std::end(retired)) continue;
+    if (i == offsetof(ReaderPrefs, ownStatusBarLayout)) continue;  // book-only marker, never copied
     if (i >= offsetof(ReaderPrefs, sdFontFamilyName) &&
         i < offsetof(ReaderPrefs, sdFontFamilyName) + sizeof(ReaderPrefs::sdFontFamilyName)) {
       continue;

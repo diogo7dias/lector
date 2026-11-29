@@ -540,7 +540,8 @@ with **Navigate** expanded otherwise.
 - **Reset Reader Settings** — drop the per-book override, shown only when one exists.
 - **Steal Look** — copy another book's look onto this one, once.
 - **Reading Themes** — apply a saved look to this book alone (without overwriting your global
-  status bar), set any saved theme as your **Global Default** for future books, rename/overwrite/delete
+  status bar; the theme's status bar stays with the book until you change the bar from inside
+  it), set any saved theme as your **Global Default** for future books, rename/overwrite/delete
   themes, or **Send Themes via Nearby** to another reader (`.cpthemes`). Also available under
   **Settings > Reader > Reading Themes**, and as JSON import/export (`/api/presets`) on the web
   settings page. Up to 8 themes are kept.

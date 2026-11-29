@@ -120,8 +120,14 @@ inline void migrateLeanTypography(const LegacyKeys& keys, uint8_t& paragraphInde
 
 // A preset saved before it carried the status bar has no bar of its own. It takes the bar
 // this book has now, the same way a missing key takes the default: the bar is never zeroed.
+// A preset with a bar marks it as the book's own, so reopening the book keeps it (#636).
 inline void keepStatusBarWhenAbsent(const bool presetHasStatusBar, const ReaderPrefs& current, ReaderPrefs& incoming) {
-  if (!presetHasStatusBar) setStatusBarOf(incoming, statusBarOf(current));
+  if (presetHasStatusBar) {
+    incoming.ownStatusBarLayout = 1;
+    return;
+  }
+  setStatusBarOf(incoming, statusBarOf(current));
+  incoming.ownStatusBarLayout = current.ownStatusBarLayout;
 }
 
 // `p` has already been filled from whatever named keys the preset held; every key it
