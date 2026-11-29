@@ -129,12 +129,14 @@ void EpubReaderActivity::persistStatusBarEdit(const StatusBarBlock& edited) {
   // changed and then put back must not leave the middle value on the card.
   ReaderPrefs p = prefs_;
   setStatusBarOf(p, edited);
+  p.ownStatusBarLayout = 0;  // the edit went to the global bar; a theme's bar no longer pins this book
   writeReaderOverride(p);
 }
 
 void EpubReaderActivity::setGlobalBarLayout(const StatusBarBlock& bar) {
-  // Every book opens with the global layout (settleSidecarPrefs), so a bar chosen in one
-  // book has to land there. The show/hide switch and hidden-bar progress bar stay global's.
+  // A book opens with the global layout unless a theme gave it its own (settleSidecarPrefs),
+  // so a bar chosen in one book has to land there. The show/hide switch and hidden-bar
+  // progress bar stay global's.
   const StatusBarBlock global = SETTINGS.statusBar();
   StatusBarBlock toGlobal = bar;
   toGlobal.enabled = global.enabled;
@@ -147,6 +149,7 @@ void EpubReaderActivity::setGlobalBarLayout(const StatusBarBlock& bar) {
 void EpubReaderActivity::applyStatusBarEdit() {
   ReaderPrefs edited = prefs_;
   setStatusBarOf(edited, statusBarEdit_);
+  edited.ownStatusBarLayout = 0;  // as persistStatusBarEdit() wrote it
   if (std::memcmp(&edited, &prefs_, sizeof(ReaderPrefs)) == 0) {
     requestUpdate();
     return;

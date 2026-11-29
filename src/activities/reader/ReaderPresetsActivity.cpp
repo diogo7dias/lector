@@ -53,6 +53,7 @@ int ReaderPresetsActivity::matchingPresetIndex() const {
     // matches the book whose bar it would leave alone.
     ReaderPrefs applied = presets[i].prefs;
     reader_preset_migration::keepStatusBarWhenAbsent(presets[i].carriesStatusBar, currentPrefs, applied);
+    applied.ownStatusBarLayout = currentPrefs.ownStatusBarLayout;  // where the bar came from, not the look
     if (std::memcmp(&applied, &currentPrefs, sizeof(ReaderPrefs)) == 0) return static_cast<int>(i);
   }
   return -1;
