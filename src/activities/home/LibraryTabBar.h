@@ -4,9 +4,8 @@
 
 #include <cstdint>
 
+#include "activities/home/LibraryTab.h"
 #include "components/UiAppHost.h"
-
-enum class LibraryTab : uint8_t { Books = 0, Authors = 1, Series = 2, Count = 3 };
 
 // Reserves a compact segmented switcher bar at the bottom of the Library body
 // (so the top rows keep their exact vertical positions) with Books | Authors | Series.

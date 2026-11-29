@@ -257,8 +257,10 @@ end-of-book screen suggests the next book in the series first. Hold
 **Confirm** on a book (on the X4 Pro, press and hold the row) for **Book Info** (EPUB only),
 **Mark Read** or **Mark Unread**, and **Delete**.
 
-**Grid** replaces the book list on the **Books** tab; Authors and Series stay lists, and the tab
-switcher is shown in **List** view only, so set **View** to **List** to reach them. Each cover tile
+Grid view shows all books; use List view for Authors and Series. Switching to **Grid** from the
+**Authors** or **Series** tab returns to **Books**, and switching back to **List** brings the tabs back.
+On the X4 Pro the cover frame shows once a side key moves it, and the two right hint slots page
+the grid, as on a list. Each cover tile
 shows a thin progress bar beneath it and a **Read** ribbon once finished. Cover thumbnails
 (`132x196` `thumb.bmp`) are generated lazily when a book opens in Grid mode (or downsampled when
 `cover.bmp` is built), and books without a thumbnail show an instant typographic card so scrolling
