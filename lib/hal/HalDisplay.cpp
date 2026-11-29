@@ -2,7 +2,7 @@
 #include <HalGPIO.h>
 #include <HalPowerManager.h>
 
-#if FREEINK_DEVICE_X4PRO
+#if FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_X4CLASSIC
 #include <BoardConfig.h>
 
 #include <array>
@@ -208,7 +208,7 @@ void HalDisplay::cleanupGrayscaleBuffers(const uint8_t* bwBuffer) {
 
 void HalDisplay::driveAllPixelsNextFast() { einkDisplay.requestDriveAllNextFast(); }
 
-#if FREEINK_DEVICE_X4PRO
+#if FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_X4CLASSIC
 // X4 Pro UC8279: a separate dark and light grey for whole-screen images.
 //
 // The stock AA waveform (kXtfAa02 / kXtfAa68, freeink-sdk Uc8279X4Driver.cpp:57-70) gives
@@ -303,7 +303,7 @@ void HalDisplay::displayGrayBuffer(bool turnOffScreen, bool fullTone) {
   // Null keeps the driver's own waveform. The override is UC8279-X4 bytes only: an X4 Pro
   // that probes as SSD1677 must never be handed it.
   const unsigned char* lut = nullptr;
-#if FREEINK_DEVICE_X4PRO
+#if FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_X4CLASSIC
   if (LECTOR_X4PRO_SPLIT_MIDS && fullTone && deviceProfile.controllerIsUc8279 && !deviceProfile.isX3) {
     // 0x03 is the same AA pair as 0x02: match the SDK's bank choice (Uc8279X4Driver.cpp).
     const uint8_t v = BoardConfig::ACTIVE.displayControllerVariant;

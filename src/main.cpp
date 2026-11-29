@@ -213,7 +213,8 @@ static void finishDeepSleep(const unsigned long sleepT0, const unsigned long sle
 // plain debounced digital inputs that read true almost immediately, so the
 // settle window is 20 ms there instead of 500 (100 with Fast Unlock).
 bool recoveryChordHeld(const unsigned long inputStartedMs) {
-  const bool isX4Pro = BoardConfig::isX4Pro();
+  // The S3 Xteinks (X4 Pro, X4 Classic): digital keys, and Up is GPIO0, a boot strap.
+  const bool isX4Pro = BoardConfig::isX4Pro() || BoardConfig::isX4Classic();
   // 500 ms stock, 100 ms with Fast Unlock; see wake_face::inputSettleMs. Settings are
   // loaded before either caller reaches this, except the no-card recovery path, where
   // the default (fast) applies.
@@ -582,7 +583,8 @@ void setup() {
     recoveryFirmwareMode = recoveryChordHeld(inputStartedMs);
   }
   if (recoveryFirmwareMode)
-    LOG_INF("MAIN", "Recovery firmware mode (%s + POWER held at boot)", BoardConfig::isX4Pro() ? "DOWN" : "UP");
+    LOG_INF("MAIN", "Recovery firmware mode (%s + POWER held at boot)",
+            BoardConfig::isX4Pro() || BoardConfig::isX4Classic() ? "DOWN" : "UP");
 
   // Picked here rather than before the display bring-up because it reads
   // recoveryFirmwareMode, which is only known once the check above has run. Still ahead

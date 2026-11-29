@@ -25,6 +25,7 @@
 struct DeviceProfile {
   bool isX3 = false;
   bool isX4Pro = false;
+  bool isX4Classic = false;
   // The panel controller this board carries. Kept as a bool rather than the BoardConfig
   // enum so this header stays dependency-free and host-includable; UC8279 is the only
   // controller any display rule currently branches on.
@@ -42,7 +43,9 @@ struct DeviceProfile {
 
 // The board's name as the web API and the perf log report it. HalGPIO's DeviceType has
 // only X4 and X3, so an X4 Pro used to call itself an X4.
-inline const char* deviceName(const DeviceProfile& dev) { return dev.isX3 ? "X3" : dev.isX4Pro ? "X4 Pro" : "X4"; }
+inline const char* deviceName(const DeviceProfile& dev) {
+  return dev.isX3 ? "X3" : dev.isX4Pro ? "X4 Pro" : dev.isX4Classic ? "X4 Classic" : "X4";
+}
 
 // Reads the hardware detect (HalGPIO + BoardConfig) once. Valid only after gpio.begin(),
 // which is what runs the detect and selects the active board.

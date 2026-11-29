@@ -6,6 +6,8 @@
 // The combined X3/X4 ESP32-C3 binary is one compatibility class, tagged "x4".
 #if FREEINK_DEVICE_X4PRO
 #define LECTOR_BOARD_NAME "x4pro"
+#elif FREEINK_DEVICE_X4CLASSIC
+#define LECTOR_BOARD_NAME "x4c"
 #elif FREEINK_DEVICE_X4 || FREEINK_DEVICE_X3
 #define LECTOR_BOARD_NAME "x4"
 #elif !defined(LECTOR_BOARD_NAME)  // host tests pass their own

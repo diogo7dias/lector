@@ -157,6 +157,8 @@ OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate(const bool includePrerele
     // back to firmware.bin when the release does not carry one -- which is also
     // what the OTA Unlocker always serves.
     releaseParser.setPreferredAssetName("firmware-x4pro.bin");
+#elif FREEINK_DEVICE_X4CLASSIC
+    releaseParser.setPreferredAssetName("firmware-x4c.bin");
 #endif
     releaseParser.setListMode(includePrereleases && (candidateUrls[i] == releaseListUrl));
     LOG_DBG("OTA", "Trying release check URL: %s", candidateUrls[i]);
