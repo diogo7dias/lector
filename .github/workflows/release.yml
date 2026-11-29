@@ -218,6 +218,10 @@ jobs:
           FW_DIR=latest
           VERSION_FILE=version.txt
           MANIFESTS="manifest-update.json manifest-full.json"
+          # The X4 Classic is an ESP32-S3 like the X4 Pro, so the chip cannot pick its
+          # image: it has its own manifest pair. It reuses the X4 Pro bootloader and
+          # partition table ([env:x4c] extends x4pro and overrides build_flags only).
+          X4C_MANIFESTS="manifest-x4c-update.json manifest-x4c-full.json"
           echo "Publishing $VERSION to the stable channel."
           BUILD_DIR=.pio/build/gh_release
           BOOT_APP0="$(find "$HOME/.platformio/packages" -path '*/tools/partitions/boot_app0.bin' | head -n1)"
@@ -232,6 +236,8 @@ jobs:
           for f in firmware.bin bootloader.bin partitions.bin; do
             test -f "$X4PRO_DIR/$f" || { echo "missing $X4PRO_DIR/$f; the X4 Pro would have no USB image" >&2; exit 1; }
           done
+          X4C_DIR=.pio/build/x4c
+          test -f "$X4C_DIR/firmware.bin" || { echo "missing $X4C_DIR/firmware.bin; the X4 Classic would have no USB image" >&2; exit 1; }
           git clone --depth 1 \
             "https://x-access-token:${WALLPAPER_TOKEN}@github.com/diogo7dias/lector-web.git" site
           DEST="site/flash/firmware/${FW_DIR}"
@@ -241,10 +247,11 @@ jobs:
           cp "$X4PRO_DIR/firmware.bin" "$DEST/firmware-x4pro.bin"
           cp "$X4PRO_DIR/bootloader.bin" "$DEST/bootloader-x4pro.bin"
           cp "$X4PRO_DIR/partitions.bin" "$DEST/partitions-x4pro.bin"
+          cp "$X4C_DIR/firmware.bin" "$DEST/firmware-x4c.bin"
           printf '%s' "$VERSION" > "site/flash/${VERSION_FILE}"
           # Heredoc, not python3 -c with "\n": inside single quotes the shell passes the
           # backslash-n through literally, so Python saw one line and raised SyntaxError.
-          python3 - "$VERSION" "$FW_DIR" $MANIFESTS <<'PY'
+          python3 - "$VERSION" "$FW_DIR" $MANIFESTS $X4C_MANIFESTS <<'PY'
           import json, os, sys
 
           version, fw_dir, names = sys.argv[1], sys.argv[2], sys.argv[3:]
@@ -284,14 +291,23 @@ jobs:
                   {"path": f"firmware/{fw_dir}/firmware-x4pro.bin", "offset": APP},
               ],
           }
+          def x4c(build):
+              parts = [dict(p, path=p["path"].replace("firmware-x4pro.bin", "firmware-x4c.bin")) for p in build["parts"]]
+              return {"chipFamily": "ESP32-S3", "parts": parts}
           for name in names:
               path = os.path.join("site/flash", name)
               erase = name.endswith("full.json")
+              if "x4c" in name:
+                  label = "Lector X4 Classic"
+                  builds = [x4c(s3_full if erase else s3_update)]
+              else:
+                  label = "Lector"
+                  builds = [c3_full, s3_full] if erase else [c3_update, s3_update]
               data = {
-                  "name": "Lector (full rescue)" if erase else "Lector",
+                  "name": label + " (full rescue)" if erase else label,
                   "version": version,
                   "erase": erase,
-                  "builds": [c3_full, s3_full] if erase else [c3_update, s3_update],
+                  "builds": builds,
               }
               with open(path, "w") as fh:
                   json.dump(data, fh, indent=2)
@@ -333,7 +349,7 @@ jobs:
           git config user.name "lector-release-bot"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add "flash/firmware/${FW_DIR}" "flash/${VERSION_FILE}" flash/unlocker-catalog.json
-          for m in $MANIFESTS; do git add "flash/$m"; done
+          for m in $MANIFESTS $X4C_MANIFESTS; do git add "flash/$m"; done
           if git diff --cached --quiet; then
             echo "No firmware changes to publish."
           else
