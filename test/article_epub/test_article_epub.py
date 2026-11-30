@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the Send Article client-side EPUB3 builder in FilesPage.html."""
+"""Verify Send Article in FilesPage.html: the EPUB3 builder and the Markdown .md file."""
 import os
 import re
 import subprocess
@@ -44,13 +44,6 @@ def main() -> int:
       body: 'First paragraph line 1\\nline 2.\\n\\nSecond paragraph with <angle> & quotes.'
     },
     {
-      out: 'markdown.epub',
-      title: 'Markdown Essay',
-      author: 'Alan Turing',
-      format: 'auto',
-      body: '## Section One\\n\\nHello **bold** and *italic* and `code`.\\n\\n- item A\\n- item B\\n\\n> A wise quote\\n\\n```\\nlet x = 1 < 2;\\n```'
-    },
-    {
       out: 'html.epub',
       title: 'HTML Clip',
       author: '',
@@ -62,6 +55,20 @@ def main() -> int:
     const buf = await buildArticleEpub(c, 'uint8array');
     fs.writeFileSync(process.argv[2] + '/' + c.out, buf);
   }
+  // Markdown is not converted: it goes up as a .md file, body untouched, for the device reader.
+  const md = '## Section One\\n\\nHello **bold** and `a < b`.';
+  const expectMode = (body, format, want) => {
+    if (articleMode(body, format) !== want) throw new Error(`mode for ${JSON.stringify(body)}: ${articleMode(body, format)}`);
+  };
+  expectMode(md, 'auto', 'markdown');
+  expectMode('- item A\\n- item B', 'auto', 'markdown');
+  expectMode('just words', 'markdown', 'markdown');
+  expectMode('just words', 'auto', 'text');
+  expectMode('<p>hi</p>', 'auto', 'html');
+  const mdFile = articleMarkdown({ title: 'Markdown Essay', author: 'Alan Turing', body: md });
+  if (mdFile !== '# Markdown Essay\\n\\n*Alan Turing*\\n\\n' + md + '\\n') throw new Error('markdown file: ' + mdFile);
+  if (articleMarkdown({ body: 'x' }) !== '# Untitled Article\\n\\nx\\n') throw new Error('markdown without title/author');
+  if (sanitizeArticleFilename('Notes: 1', '.md') !== 'Notes 1.md') throw new Error('md filename');
   const fname = sanitizeArticleFilename('Bad/Name:With*Chars?.txt');
   if (fname !== 'Bad Name With Chars .txt.epub') {
     throw new Error('Unexpected sanitized filename: ' + fname);
@@ -79,12 +86,6 @@ def main() -> int:
                 "plain.epub",
                 "A Plain & Simple Note",
                 ["First paragraph line 1", "Second paragraph with <angle> & quotes."],
-                [],
-            ),
-            (
-                "markdown.epub",
-                "Markdown Essay",
-                ["Section One", "bold", "italic", "item A", "A wise quote", "let x = 1 < 2;"],
                 [],
             ),
             (
@@ -121,7 +122,7 @@ def main() -> int:
                 for bad in forbidden:
                     assert bad not in raw_article, f"{name}: forbidden {bad!r} found in XHTML"
 
-    print("ArticleEpubBuilder: plain, markdown, and html EPUB3 packages verified.")
+    print("ArticleEpubBuilder: plain and html EPUB3 packages and the Markdown .md file verified.")
     return 0
 
 
