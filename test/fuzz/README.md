@@ -34,7 +34,7 @@ build/fuzz/fuzz/css/fuzz_css /tmp/fz/new test/fuzz/css/corpus -dict=test/fuzz/cs
 | `opds` | `lib/OpdsParser` + `lib/expat` (firmware config) | 1 chunk-size byte, then XML |
 | `chapter` | `ChapterHtmlSlimParser` + layout (`ParsedText`, `Page`, `CssParser`) on expat | 4 setting bytes, CSS, NUL, chapter XHTML |
 | `metadata` | container, OPF, NCX and nav parsers + `BookMetadataCache` | 1 mode byte, then 4 NUL-separated docs (or a raw book.bin) |
-| `image` | `ImageDimsProbe`, `ImageDecoderFactory`, PNG/JPEG/GIF converters (scale, dither, `DirectPixelWriter`, `PixelCache`) on patched PNGdec + JPEGDEC + AnimatedGIF | 8 config bytes, then a PNG, JPEG or GIF file |
+| `image` | `ImageDimsProbe`, `ImageDecoderFactory`, PNG/JPEG/GIF converters (scale, dither, `DirectPixelWriter`, `PixelCache`) on `PngDecoder` + patched JPEGDEC + AnimatedGIF | 8 config bytes, then a PNG, JPEG or GIF file |
 | `opf_text` | `OpfText` (description flattening, guide cover-page scan) + `utf8ComposeNfc` | cover page href, NUL, cover page XHTML |
 
 On a crash: minimize it (`fuzz_<t> -minimize_crash=1 -runs=20000 <crash>`), fix the root
@@ -43,12 +43,13 @@ so the ctest replay keeps it fixed. Keep corpus files small (under 16 KB).
 
 `chapter` and `metadata` share the in-memory storage in `common/` (nothing touches the real
 disk). `FUZZ_TRACE=1` prints the firmware's log lines while replaying an input, to check a
-seed reaches the code it was written for; `fuzz_chapter` also prints the bytes of pages built.
+seed reaches the code it was written for (`image` adds hashes of the frame and the `.pxc`, to
+diff a decoder change output for output); `fuzz_chapter` also prints the bytes of pages built.
 Chapter seeds need a DOCTYPE for HTML entities like `&nbsp;`: without one expat rejects them,
 as on the device.
 
-`image` fetches PNGdec, JPEGDEC and AnimatedGIF at the firmware's pins (network at configure time)
-and applies `scripts/pngdec_patches/`, `scripts/jpegdec_patches/` and `scripts/animatedgif_patches/`,
+`image` fetches JPEGDEC and AnimatedGIF at the firmware's pins (network at configure time)
+and applies `scripts/jpegdec_patches/` and `scripts/animatedgif_patches/`,
 the patches `scripts/patch_decoders.py` applies to the firmware build. A fix inside any of the
 libraries is a new patch file there. The config bytes start from `ImageBlock::render`'s call (exact box, dithered,
 cached, portrait, BW) and keep its bounds check: the box always lies on screen. The harness

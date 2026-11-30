@@ -12,7 +12,7 @@
 // instead of calling abort() (the default when exceptions are disabled on ESP32).
 //
 // Single object:
-//   auto obj = makeUniqueNoThrow<PNG>();
+//   auto obj = makeUniqueNoThrow<MyClass>();
 //   if (!obj) { LOG_ERR("TAG", "OOM"); return false; }
 //
 // Array:

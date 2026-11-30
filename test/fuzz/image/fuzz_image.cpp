@@ -149,12 +149,21 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     if (config.useExactDimensions && (w != config.maxWidth || h != config.maxHeight)) abort();
   }
 
-  if (getenv("FUZZ_TRACE"))
-    fprintf(stderr, "%s probe %d %dx%d, dims %d %dx%d, decode %d, cache %s\n",
+  if (getenv("FUZZ_TRACE")) {
+    // FNV-1a of the frame and the cache, so a decoder change can be diffed output for output.
+    const auto fnv = [](const uint8_t* p, const size_t n) {
+      uint32_t h = 2166136261u;
+      for (size_t i = 0; i < n; i++) h = (h ^ p[i]) * 16777619u;
+      return h;
+    };
+    const uint32_t pxcHash =
+        it != Storage.files.end() ? fnv(reinterpret_cast<const uint8_t*>(it->second->data()), it->second->size()) : 0;
+    fprintf(stderr, "%s probe %d %dx%d, dims %d %dx%d, decode %d, cache %s, frame %08x, pxc %08x\n",
             png   ? "png"
             : gif ? "gif"
                   : "jpg",
             probeOk, probed.width, probed.height, dimsOk, dims.width, dims.height, ok,
-            it != Storage.files.end() ? "written" : "none");
+            it != Storage.files.end() ? "written" : "none", fnv(buf.get(), bufSize), pxcHash);
+  }
   return 0;
 }
