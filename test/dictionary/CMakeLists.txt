@@ -3,6 +3,7 @@ add_executable(DictionaryTest
   ${REPO_ROOT}/src/util/DictInlineFields.cpp
   ${REPO_ROOT}/src/util/Dictionary.cpp
   ${REPO_ROOT}/src/util/HtmlToPlainText.cpp
+  ${REPO_ROOT}/lib/Epub/Epub/HtmlTokenizer.cpp
   ${REPO_ROOT}/lib/Epub/Epub/htmlEntities.cpp
   ${REPO_ROOT}/lib/Utf8/Utf8.cpp
 )

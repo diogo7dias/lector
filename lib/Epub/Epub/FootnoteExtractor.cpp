@@ -1,9 +1,5 @@
 #include "FootnoteExtractor.h"
 
-#include <cstring>
-
-#include "htmlEntities.h"
-
 namespace footnote_extract {
 
 namespace {
@@ -95,30 +91,6 @@ bool isInlineAnchorTag(std::string_view tag) { return tag == "a" || tag == "span
 
 bool isRawSkipTag(std::string_view tag) { return tag == "style" || tag == "script" || tag == "svg"; }
 
-size_t encodeUtf8(const uint32_t cp, char out[4]) {
-  if (cp == 0 || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) return 0;
-  if (cp <= 0x7F) {
-    out[0] = static_cast<char>(cp);
-    return 1;
-  }
-  if (cp <= 0x7FF) {
-    out[0] = static_cast<char>(0xC0 | (cp >> 6));
-    out[1] = static_cast<char>(0x80 | (cp & 0x3F));
-    return 2;
-  }
-  if (cp <= 0xFFFF) {
-    out[0] = static_cast<char>(0xE0 | (cp >> 12));
-    out[1] = static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
-    out[2] = static_cast<char>(0x80 | (cp & 0x3F));
-    return 3;
-  }
-  out[0] = static_cast<char>(0xF0 | (cp >> 18));
-  out[1] = static_cast<char>(0x80 | ((cp >> 12) & 0x3F));
-  out[2] = static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
-  out[3] = static_cast<char>(0x80 | (cp & 0x3F));
-  return 4;
-}
-
 }  // namespace
 
 bool splitHref(const std::string_view href, std::string& outFile, std::string& outFragment) {
@@ -157,31 +129,35 @@ bool isFootnoteAsideElement(const char* tagName, const char* const* atts, const 
 FootnoteTextExtractor::FootnoteTextExtractor(std::string targetId, const size_t maxBytes)
     : targetId_(std::move(targetId)), maxBytes_(maxBytes) {}
 
-void FootnoteTextExtractor::resetTagState() {
-  tagIsClosing_ = false;
-  tagIsSelfClosing_ = false;
-  tagHasFootnoteRole_ = false;
-  attrQuote_ = 0;
-  tagNameLen_ = 0;
-  attrNameLen_ = 0;
-  attrValLen_ = 0;
-  tagIdLen_ = 0;
-}
-
-void FootnoteTextExtractor::commitAttribute() {
-  if (attrNameLen_ == 0) return;
-  const std::string_view name(attrName_, attrNameLen_);
-  const std::string_view val(attrVal_, attrValLen_);
+void FootnoteTextExtractor::onAttribute(const std::string_view name, const std::string_view val) {
   if (name == "id" || name == "xml:id") {
-    tagIdLen_ = attrValLen_;
-    if (tagIdLen_ > 0) memcpy(tagId_, attrVal_, tagIdLen_);
+    tagIsTarget_ = !targetId_.empty() && val == targetId_;
   } else if (name == "epub:type" && isFootnoteTypeValue(val)) {
     tagHasFootnoteRole_ = true;
   } else if (name == "role" && isFootnoteRoleValue(val)) {
     tagHasFootnoteRole_ = true;
   }
-  attrNameLen_ = 0;
-  attrValLen_ = 0;
+}
+
+void FootnoteTextExtractor::onTag(const HtmlTokenizer::Tag& tag) {
+  utf8Len_ = 0;
+  utf8Need_ = 0;
+  if (tag.closing)
+    finishEndTag(tag.name);
+  else
+    finishStartTag(tag.name, tag.selfClosing);
+  tagHasFootnoteRole_ = false;
+  tagIsTarget_ = false;
+}
+
+void FootnoteTextExtractor::onText(const char* s, const size_t len, const bool decoded) {
+  if (!decoded) {
+    for (size_t i = 0; i < len && !done_; ++i) appendTextByte(s[i]);
+  } else if (len == 1 && asciiSpace(s[0])) {
+    appendTextByte(' ');
+  } else {
+    appendUtf8(s, len);
+  }
 }
 
 void FootnoteTextExtractor::noteBlockBreak() {
@@ -249,88 +225,13 @@ void FootnoteTextExtractor::appendTextByte(const char c) {
   }
 }
 
-void FootnoteTextExtractor::flushEntity() {
-  if (entityLen_ < 2) {
-    entityLen_ = 0;
-    return;
-  }
-  // Numeric character reference: &#NNN; or &#xHHH;
-  if (entityBuf_[0] == '&' && entityBuf_[1] == '#' && entityBuf_[entityLen_ - 1] == ';') {
-    uint32_t cp = 0;
-    size_t i = 2;
-    const size_t end = static_cast<size_t>(entityLen_) - 1;
-    bool valid = false;
-    if (i < end && (entityBuf_[i] == 'x' || entityBuf_[i] == 'X')) {
-      ++i;
-      for (; i < end; ++i) {
-        const int d = hexDigit(entityBuf_[i]);
-        if (d < 0) {
-          valid = false;
-          break;
-        }
-        cp = (cp << 4) | static_cast<uint32_t>(d);
-        if (cp > 0x10FFFF) {
-          valid = false;
-          break;
-        }
-        valid = true;
-      }
-    } else {
-      for (; i < end; ++i) {
-        if (entityBuf_[i] < '0' || entityBuf_[i] > '9') {
-          valid = false;
-          break;
-        }
-        cp = cp * 10 + static_cast<uint32_t>(entityBuf_[i] - '0');
-        if (cp > 0x10FFFF) {
-          valid = false;
-          break;
-        }
-        valid = true;
-      }
-    }
-    if (valid) {
-      char utf8[4];
-      const size_t n = encodeUtf8(cp, utf8);
-      if (n == 1 && asciiSpace(utf8[0])) {
-        appendTextByte(' ');
-      } else if (n > 0) {
-        appendUtf8(utf8, n);
-      }
-      entityLen_ = 0;
-      return;
-    }
-  }
-
-  const std::string_view ent(entityBuf_, entityLen_);
-  if (ent == "&amp;")
-    appendUtf8("&", 1);
-  else if (ent == "&lt;")
-    appendUtf8("<", 1);
-  else if (ent == "&gt;")
-    appendUtf8(">", 1);
-  else if (ent == "&quot;")
-    appendUtf8("\"", 1);
-  else if (ent == "&apos;")
-    appendUtf8("'", 1);
-  else if (const char* mapped = lookupHtmlEntity(entityBuf_, entityLen_)) {
-    appendUtf8(mapped, strlen(mapped));
-  } else {
-    for (uint8_t i = 0; i < entityLen_ && !done_; ++i) appendTextByte(entityBuf_[i]);
-  }
-  entityLen_ = 0;
-}
-
-void FootnoteTextExtractor::finishStartTag() {
-  commitAttribute();
-  const std::string_view tag(tagName_, tagNameLen_);
-  const bool selfClosing = tagIsSelfClosing_ || isVoidTag(tag);
+void FootnoteTextExtractor::finishStartTag(const std::string_view tag, const bool selfClosingTag) {
+  const bool selfClosing = selfClosingTag || isVoidTag(tag);
   const int thisDepth = tagDepth_;
   if (!selfClosing) ++tagDepth_;
 
   if (!found_) {
-    const std::string_view id(tagId_, tagIdLen_);
-    if (!targetId_.empty() && id == targetId_) {
+    if (tagIsTarget_) {
       found_ = true;
       isFootnoteAside_ = (tag == "aside" && tagHasFootnoteRole_);
       if (selfClosing) {
@@ -365,8 +266,7 @@ void FootnoteTextExtractor::finishStartTag() {
   }
 }
 
-void FootnoteTextExtractor::finishEndTag() {
-  const std::string_view tag(tagName_, tagNameLen_);
+void FootnoteTextExtractor::finishEndTag(const std::string_view tag) {
   if (tagDepth_ > 0) --tagDepth_;
   while (blockStackLen_ > 0 && blockDepthStack_[blockStackLen_ - 1] >= tagDepth_) {
     --blockStackLen_;
@@ -394,204 +294,8 @@ void FootnoteTextExtractor::finishEndTag() {
 
 bool FootnoteTextExtractor::feed(const char* data, const size_t len) {
   if (done_) return false;
-  if (!data || len == 0) return true;
-
-  for (size_t i = 0; i < len && !done_; ++i) {
-    const char c = data[i];
-    switch (state_) {
-      case State::Text:
-        if (c == '<') {
-          utf8Len_ = 0;
-          utf8Need_ = 0;
-          resetTagState();
-          state_ = State::TagOpen;
-        } else if (c == '&' && capturing_ && skipRawDepth_ < 0) {
-          utf8Len_ = 0;
-          utf8Need_ = 0;
-          entityBuf_[0] = '&';
-          entityLen_ = 1;
-          state_ = State::Entity;
-        } else {
-          appendTextByte(c);
-        }
-        break;
-
-      case State::Entity:
-        if (entityLen_ < sizeof(entityBuf_)) entityBuf_[entityLen_++] = c;
-        if (c == ';') {
-          flushEntity();
-          state_ = State::Text;
-        } else if (c == '<' || asciiSpace(c) || entityLen_ >= sizeof(entityBuf_)) {
-          // Malformed entity: emit buffered literal bytes and reprocess boundary char.
-          const uint8_t emitLen = (c == '<') ? static_cast<uint8_t>(entityLen_ - 1) : entityLen_;
-          for (uint8_t k = 0; k < emitLen && !done_; ++k) appendTextByte(entityBuf_[k]);
-          entityLen_ = 0;
-          if (c == '<') {
-            resetTagState();
-            state_ = State::TagOpen;
-          } else {
-            state_ = State::Text;
-          }
-        }
-        break;
-
-      case State::TagOpen:
-        if (c == '/') {
-          tagIsClosing_ = true;
-          state_ = State::TagName;
-        } else if (c == '!' || c == '?') {
-          commentDashes_ = (c == '!') ? 1 : 0;  // 1 means saw "<!", watching for "--"
-          commentEndDashes_ = 0;
-          state_ = State::CommentOrDecl;
-        } else if (c == '>') {
-          state_ = State::Text;
-        } else if (!asciiSpace(c)) {
-          tagName_[tagNameLen_++] = asciiLower(c);
-          state_ = State::TagName;
-        }
-        break;
-
-      case State::CommentOrDecl:
-        if (commentDashes_ == 1 && c == '-') {
-          commentDashes_ = 2;
-        } else if (commentDashes_ == 2 && c == '-') {
-          commentEndDashes_ = 0;
-          state_ = State::Comment;
-        } else if (c == '>') {
-          state_ = State::Text;
-        } else {
-          commentDashes_ = 0;
-        }
-        break;
-
-      case State::Comment:
-        if (c == '-') {
-          if (commentEndDashes_ < 2) ++commentEndDashes_;
-        } else if (c == '>' && commentEndDashes_ >= 2) {
-          state_ = State::Text;
-        } else {
-          commentEndDashes_ = 0;
-        }
-        break;
-
-      case State::TagName:
-        if (c == '>') {
-          if (tagIsClosing_)
-            finishEndTag();
-          else
-            finishStartTag();
-          state_ = State::Text;
-        } else if (c == '/') {
-          tagIsSelfClosing_ = true;
-        } else if (asciiSpace(c)) {
-          state_ = State::TagAttrWait;
-        } else if (tagNameLen_ < sizeof(tagName_)) {
-          tagName_[tagNameLen_++] = asciiLower(c);
-        }
-        break;
-
-      case State::TagAttrWait:
-        if (c == '>') {
-          if (tagIsClosing_)
-            finishEndTag();
-          else
-            finishStartTag();
-          state_ = State::Text;
-        } else if (c == '/') {
-          tagIsSelfClosing_ = true;
-        } else if (!asciiSpace(c)) {
-          attrNameLen_ = 0;
-          attrValLen_ = 0;
-          attrName_[attrNameLen_++] = asciiLower(c);
-          state_ = State::TagAttrName;
-        }
-        break;
-
-      case State::TagAttrName:
-        if (c == '=') {
-          state_ = State::TagAttrValWait;
-        } else if (c == '>') {
-          commitAttribute();
-          if (tagIsClosing_)
-            finishEndTag();
-          else
-            finishStartTag();
-          state_ = State::Text;
-        } else if (c == '/') {
-          commitAttribute();
-          tagIsSelfClosing_ = true;
-          state_ = State::TagAttrWait;
-        } else if (asciiSpace(c)) {
-          state_ = State::TagAttrAfterName;
-        } else if (attrNameLen_ < sizeof(attrName_)) {
-          attrName_[attrNameLen_++] = asciiLower(c);
-        }
-        break;
-
-      case State::TagAttrAfterName:
-        if (c == '=') {
-          state_ = State::TagAttrValWait;
-        } else if (c == '>') {
-          commitAttribute();
-          if (tagIsClosing_)
-            finishEndTag();
-          else
-            finishStartTag();
-          state_ = State::Text;
-        } else if (c == '/') {
-          commitAttribute();
-          tagIsSelfClosing_ = true;
-          state_ = State::TagAttrWait;
-        } else if (!asciiSpace(c)) {
-          commitAttribute();
-          attrName_[attrNameLen_++] = asciiLower(c);
-          state_ = State::TagAttrName;
-        }
-        break;
-
-      case State::TagAttrValWait:
-        if (c == '"' || c == '\'') {
-          attrQuote_ = c;
-          state_ = State::TagAttrValQuoted;
-        } else if (c == '>') {
-          commitAttribute();
-          if (tagIsClosing_)
-            finishEndTag();
-          else
-            finishStartTag();
-          state_ = State::Text;
-        } else if (!asciiSpace(c)) {
-          if (attrValLen_ < sizeof(attrVal_)) attrVal_[attrValLen_++] = c;
-          state_ = State::TagAttrValUnquoted;
-        }
-        break;
-
-      case State::TagAttrValQuoted:
-        if (c == attrQuote_) {
-          commitAttribute();
-          state_ = State::TagAttrWait;
-        } else if (attrValLen_ < sizeof(attrVal_)) {
-          attrVal_[attrValLen_++] = c;
-        }
-        break;
-
-      case State::TagAttrValUnquoted:
-        if (c == '>') {
-          commitAttribute();
-          if (tagIsClosing_)
-            finishEndTag();
-          else
-            finishStartTag();
-          state_ = State::Text;
-        } else if (asciiSpace(c)) {
-          commitAttribute();
-          state_ = State::TagAttrWait;
-        } else if (attrValLen_ < sizeof(attrVal_)) {
-          attrVal_[attrValLen_++] = c;
-        }
-        break;
-    }
-  }
+  if (!data) return true;
+  for (size_t i = 0; i < len && !done_; ++i) tokenizer_.push(data[i]);
   return !done_;
 }
 

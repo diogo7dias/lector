@@ -6,15 +6,13 @@
 // Heap-allocate HtmlStreamScanner / TxtStreamScanner via makeUniqueNoThrow
 // (never on the ESP32-C3 stack). Free of Arduino/HalStorage so host-tested.
 
+#include <Epub/HtmlTokenizer.h>
 #include <Epub/VisibleTextUtils.h>
-#include <Epub/htmlEntities.h>
 
 #include <algorithm>
 #include <array>
-#include <cctype>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <string_view>
 #include <vector>
 
@@ -80,31 +78,6 @@ inline size_t normalizeQuery(std::string_view raw, char (&out)[MAX_QUERY_BYTES +
   }
   out[len] = '\0';
   return len;
-}
-
-// Encodes a Unicode scalar value to UTF-8. Returns 0 if out of range / surrogate.
-inline size_t encodeUtf8(const uint32_t cp, char out[4]) {
-  if (cp == 0 || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) return 0;
-  if (cp < 0x80) {
-    out[0] = static_cast<char>(cp);
-    return 1;
-  }
-  if (cp < 0x800) {
-    out[0] = static_cast<char>(0xC0 | (cp >> 6));
-    out[1] = static_cast<char>(0x80 | (cp & 0x3F));
-    return 2;
-  }
-  if (cp < 0x10000) {
-    out[0] = static_cast<char>(0xE0 | (cp >> 12));
-    out[1] = static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
-    out[2] = static_cast<char>(0x80 | (cp & 0x3F));
-    return 3;
-  }
-  out[0] = static_cast<char>(0xF0 | (cp >> 18));
-  out[1] = static_cast<char>(0x80 | ((cp >> 12) & 0x3F));
-  out[2] = static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
-  out[3] = static_cast<char>(0x80 | (cp & 0x3F));
-  return 4;
 }
 
 // Fixed-size 2 KB ring matcher shared by HTML and TXT scanners.
@@ -268,10 +241,10 @@ class RingMatcher {
   std::vector<SearchHit> hits_;
 };
 
-// Streaming HTML/XHTML scanner that strips tags, skips non-visible elements
-// (head/style/script/title/rp), decodes HTML entities, and tracks visibleTextOffset
-// identically to ChapterHtmlSlimParser.
-class HtmlStreamScanner {
+// Streaming HTML/XHTML scanner that skips non-visible elements
+// (head/style/script/title/rp) and tracks visibleTextOffset identically to
+// ChapterHtmlSlimParser. HtmlTokenizer strips the tags and decodes entities.
+class HtmlStreamScanner : private HtmlTokenizer::Sink {
  public:
   HtmlStreamScanner(std::string_view query, const size_t maxHits = DEFAULT_MAX_HITS) : matcher_(query, maxHits) {}
 
@@ -287,272 +260,67 @@ class HtmlStreamScanner {
     visibleTextOffset_ = 0;
     insideBody_ = false;
     nonVisibleDepth_ = 0;
-    state_ = State::Text;
-    tagLen_ = 0;
-    closingTag_ = false;
-    selfClosing_ = false;
-    attrQuote_ = 0;
-    entityLen_ = 0;
-    commentDashes_ = 0;
+    tokenizer_.reset();
   }
 
   void finishChapter() {
-    if (state_ == State::Entity) flushEntityLiteral();
+    tokenizer_.finish();
     matcher_.finishStream();
   }
 
   void feed(const char* data, const size_t len) {
-    if (!matcher_.valid() || matcher_.isFull()) return;
-    for (size_t i = 0; i < len; ++i) {
-      if (matcher_.isFull()) break;
-      processByte(data[i]);
-    }
+    for (size_t i = 0; i < len && valid() && !isFull(); ++i) tokenizer_.push(data[i]);
   }
 
  private:
-  enum class State : uint8_t { Text, TagStart, TagName, TagAttrs, Comment, Entity };
-
   static bool isBlockSeparatorTag(const std::string_view name) {
-    return VisibleTextUtils::equalsTag(name, "p") || VisibleTextUtils::equalsTag(name, "div") ||
-           VisibleTextUtils::equalsTag(name, "br") || VisibleTextUtils::equalsTag(name, "li") ||
-           VisibleTextUtils::equalsTag(name, "tr") || VisibleTextUtils::equalsTag(name, "td") ||
-           VisibleTextUtils::equalsTag(name, "th") || VisibleTextUtils::equalsTag(name, "blockquote") ||
-           VisibleTextUtils::equalsTag(name, "hr") || VisibleTextUtils::equalsTag(name, "section") ||
-           VisibleTextUtils::equalsTag(name, "article") ||
-           (name.size() == 2 && (name[0] == 'h' || name[0] == 'H') && name[1] >= '1' && name[1] <= '6');
+    return name == "p" || name == "div" || name == "br" || name == "li" || name == "tr" || name == "td" ||
+           name == "th" || name == "blockquote" || name == "hr" || name == "section" || name == "article" ||
+           (name.size() == 2 && name[0] == 'h' && name[1] >= '1' && name[1] <= '6');
   }
 
-  void emitVisibleBytes(const char* s, const size_t len) {
+  void onText(const char* s, const size_t len, bool) override {
     if (!insideBody_ || nonVisibleDepth_ > 0) return;
     for (size_t i = 0; i < len; ++i) {
-      const unsigned char u = static_cast<unsigned char>(s[i]);
       const uint32_t byteOffset = visibleTextOffset_;
-      if (!isUtf8Continuation(u)) ++visibleTextOffset_;
+      if (!isUtf8Continuation(static_cast<unsigned char>(s[i]))) ++visibleTextOffset_;
       matcher_.feedByte(s[i], byteOffset);
     }
   }
 
-  void onTagFinished() {
-    const std::string_view name(tagBuf_, tagLen_);
-    if (name.empty()) return;
+  void onTag(const HtmlTokenizer::Tag& tag) override {
+    if (tag.name.empty()) return;
 
-    if (VisibleTextUtils::equalsTag(name, "body")) {
-      insideBody_ = !closingTag_;
-      if (closingTag_) nonVisibleDepth_ = 0;
+    if (tag.name == "body") {
+      insideBody_ = !tag.closing;
+      if (tag.closing) nonVisibleDepth_ = 0;
       return;
     }
     if (!insideBody_) return;
 
-    if (closingTag_) {
+    if (tag.closing) {
       if (nonVisibleDepth_ > 0) {
         --nonVisibleDepth_;
         return;
       }
-      if (isBlockSeparatorTag(name)) matcher_.emitVirtualSpace(visibleTextOffset_);
+      if (isBlockSeparatorTag(tag.name)) matcher_.emitVirtualSpace(visibleTextOffset_);
       return;
     }
 
-    if (!selfClosing_ && (nonVisibleDepth_ > 0 || VisibleTextUtils::isNonVisibleElement(name))) {
+    if (!tag.selfClosing && (nonVisibleDepth_ > 0 || VisibleTextUtils::isNonVisibleElement(tag.name))) {
       ++nonVisibleDepth_;
       return;
     }
-    if (nonVisibleDepth_ == 0 && isBlockSeparatorTag(name)) {
+    if (nonVisibleDepth_ == 0 && isBlockSeparatorTag(tag.name)) {
       matcher_.emitVirtualSpace(visibleTextOffset_);
     }
   }
 
-  void flushEntityLiteral() {
-    emitVisibleBytes(entityBuf_, entityLen_);
-    entityLen_ = 0;
-    state_ = State::Text;
-  }
-
-  void finishEntity() {
-    entityBuf_[entityLen_] = '\0';
-    if (entityLen_ >= 2 && entityBuf_[0] == '&') {
-      if (entityLen_ >= 3 && entityBuf_[1] == '#') {
-        uint32_t cp = 0;
-        bool ok = false;
-        if (entityBuf_[2] == 'x' || entityBuf_[2] == 'X') {
-          for (size_t i = 3; i < entityLen_; ++i) {
-            const char ch = entityBuf_[i];
-            if (ch >= '0' && ch <= '9') {
-              cp = (cp << 4) | static_cast<uint32_t>(ch - '0');
-              ok = true;
-            } else if (ch >= 'a' && ch <= 'f') {
-              cp = (cp << 4) | static_cast<uint32_t>(10 + ch - 'a');
-              ok = true;
-            } else if (ch >= 'A' && ch <= 'F') {
-              cp = (cp << 4) | static_cast<uint32_t>(10 + ch - 'A');
-              ok = true;
-            } else {
-              ok = false;
-              break;
-            }
-          }
-        } else {
-          for (size_t i = 2; i < entityLen_; ++i) {
-            if (entityBuf_[i] >= '0' && entityBuf_[i] <= '9') {
-              cp = cp * 10 + static_cast<uint32_t>(entityBuf_[i] - '0');
-              ok = true;
-            } else {
-              ok = false;
-              break;
-            }
-          }
-        }
-        char utf8[4];
-        const size_t n = ok ? encodeUtf8(cp, utf8) : 0;
-        if (n > 0) {
-          emitVisibleBytes(utf8, n);
-          entityLen_ = 0;
-          state_ = State::Text;
-          return;
-        }
-      } else if (entityLen_ < sizeof(entityBuf_) - 1) {
-        // lookupHtmlEntity expects the full "&name;" token.
-        entityBuf_[entityLen_] = ';';
-        const char* resolved = lookupHtmlEntity(entityBuf_, entityLen_ + 1);
-        if (resolved) {
-          emitVisibleBytes(resolved, std::strlen(resolved));
-          entityLen_ = 0;
-          state_ = State::Text;
-          return;
-        }
-      }
-    }
-    flushEntityLiteral();
-    emitVisibleBytes(";", 1);
-  }
-
-  void processByte(const char c) {
-    switch (state_) {
-      case State::Text:
-        if (c == '<') {
-          state_ = State::TagStart;
-          tagLen_ = 0;
-          closingTag_ = false;
-          selfClosing_ = false;
-          attrQuote_ = 0;
-          commentDashes_ = 0;
-        } else if (c == '&') {
-          state_ = State::Entity;
-          entityBuf_[0] = '&';
-          entityLen_ = 1;
-        } else {
-          emitVisibleBytes(&c, 1);
-        }
-        break;
-
-      case State::TagStart:
-        if (c == '/') {
-          closingTag_ = true;
-          state_ = State::TagName;
-        } else if (c == '!') {
-          state_ = State::Comment;
-          commentDashes_ = 0;
-        } else if (c == '?') {
-          state_ = State::TagAttrs;
-        } else if (c == '>') {
-          state_ = State::Text;
-        } else if (!isAsciiSpace(static_cast<unsigned char>(c))) {
-          tagBuf_[tagLen_++] = c;
-          state_ = State::TagName;
-        }
-        break;
-
-      case State::TagName:
-        if (c == '>') {
-          onTagFinished();
-          state_ = State::Text;
-        } else if (c == '/') {
-          selfClosing_ = true;
-          state_ = State::TagAttrs;
-        } else if (isAsciiSpace(static_cast<unsigned char>(c))) {
-          state_ = State::TagAttrs;
-        } else if (tagLen_ < sizeof(tagBuf_) - 1) {
-          tagBuf_[tagLen_++] = c;
-        }
-        break;
-
-      case State::TagAttrs:
-        if (attrQuote_ != 0) {
-          if (c == attrQuote_) attrQuote_ = 0;
-        } else if (c == '"' || c == '\'') {
-          attrQuote_ = c;
-        } else if (c == '/') {
-          selfClosing_ = true;
-        } else if (c == '>') {
-          onTagFinished();
-          state_ = State::Text;
-        } else if (!isAsciiSpace(static_cast<unsigned char>(c))) {
-          selfClosing_ = false;
-        }
-        break;
-
-      case State::Comment:
-        // Handles both <!-- ... --> and <!DOCTYPE ...> / <![CDATA[...]]>.
-        // Only treat as an HTML comment when the first two bytes after "<!" are "--";
-        // dashes inside a DOCTYPE public/system ID must not switch into comment mode.
-        if (tagLen_ == 0) {
-          if (c == '-') {
-            if (++commentDashes_ == 2) {
-              tagLen_ = 1;  // inside <!-- comment -->
-              commentDashes_ = 0;
-            }
-          } else if (c == '>') {
-            state_ = State::Text;
-          } else {
-            tagLen_ = 2;  // <!DOCTYPE ...> or other declaration
-          }
-        } else if (tagLen_ == 1) {
-          if (c == '-') {
-            if (commentDashes_ < 2) ++commentDashes_;
-          } else if (c == '>' && commentDashes_ >= 2) {
-            state_ = State::Text;
-          } else {
-            commentDashes_ = 0;
-          }
-        } else {
-          if (c == '>') state_ = State::Text;
-        }
-        break;
-
-      case State::Entity:
-        if (c == ';') {
-          finishEntity();
-        } else if (c == '<') {
-          flushEntityLiteral();
-          processByte('<');
-        } else if (c == '&') {
-          flushEntityLiteral();
-          state_ = State::Entity;
-          entityBuf_[0] = '&';
-          entityLen_ = 1;
-        } else if (entityLen_ < sizeof(entityBuf_) - 1 &&
-                   (std::isalnum(static_cast<unsigned char>(c)) != 0 || c == '#')) {
-          entityBuf_[entityLen_++] = c;
-        } else {
-          flushEntityLiteral();
-          emitVisibleBytes(&c, 1);
-        }
-        break;
-    }
-  }
-
   RingMatcher matcher_;
+  HtmlTokenizer tokenizer_{*this};
   uint32_t visibleTextOffset_ = 0;
   bool insideBody_ = false;
   uint8_t nonVisibleDepth_ = 0;
-  State state_ = State::Text;
-  char tagBuf_[24] = {};
-  uint8_t tagLen_ = 0;
-  bool closingTag_ = false;
-  bool selfClosing_ = false;
-  char attrQuote_ = 0;
-  char entityBuf_[16] = {};
-  uint8_t entityLen_ = 0;
-  uint8_t commentDashes_ = 0;
 };
 
 // Streaming plain-text scanner (TXT books). Tracks exact byte offset in file.

@@ -5,6 +5,8 @@
 #include <string>
 #include <string_view>
 
+#include "HtmlTokenizer.h"
+
 namespace footnote_extract {
 
 constexpr size_t DEFAULT_MAX_BYTES = 2048;
@@ -22,7 +24,7 @@ bool isFootnoteAsideElement(const char* tagName, const char* const* atts, const 
 // Streaming HTML/XHTML extractor for a single target `#id` element.
 // Designed for ZipFile::readFileToStream(..., allowEarlyStop = true): zero
 // full-chapter buffering, <256 bytes stack usage, UTF-8-safe byte cap.
-class FootnoteTextExtractor {
+class FootnoteTextExtractor : private HtmlTokenizer::Sink {
  public:
   explicit FootnoteTextExtractor(std::string targetId, size_t maxBytes = DEFAULT_MAX_BYTES);
 
@@ -36,35 +38,20 @@ class FootnoteTextExtractor {
   const std::string& text() const { return text_; }
 
  private:
-  enum class State : uint8_t {
-    Text,
-    TagOpen,
-    TagName,
-    TagAttrWait,
-    TagAttrName,
-    TagAttrAfterName,
-    TagAttrValWait,
-    TagAttrValQuoted,
-    TagAttrValUnquoted,
-    CommentOrDecl,
-    Comment,
-    Entity,
-  };
-
-  void resetTagState();
-  void finishStartTag();
-  void finishEndTag();
-  void commitAttribute();
+  void onText(const char* s, size_t len, bool decoded) override;
+  void onAttribute(std::string_view name, std::string_view value) override;
+  void onTag(const HtmlTokenizer::Tag& tag) override;
+  void finishStartTag(std::string_view tag, bool selfClosing);
+  void finishEndTag(std::string_view tag);
   void appendTextByte(char c);
   void appendUtf8(const char* s, size_t len);
-  void flushEntity();
   void noteBlockBreak();
 
   std::string targetId_;
   size_t maxBytes_ = DEFAULT_MAX_BYTES;
   std::string text_;
+  HtmlTokenizer tokenizer_{*this};
 
-  State state_ = State::Text;
   bool found_ = false;
   bool capturing_ = false;
   bool done_ = false;
@@ -81,23 +68,8 @@ class FootnoteTextExtractor {
   int blockDepthStack_[MAX_BLOCK_STACK] = {};
   int blockStackLen_ = 0;
 
-  bool tagIsClosing_ = false;
-  bool tagIsSelfClosing_ = false;
   bool tagHasFootnoteRole_ = false;
-  char attrQuote_ = 0;
-  char commentDashes_ = 0;
-  uint8_t commentEndDashes_ = 0;
-
-  char tagName_[24] = {};
-  uint8_t tagNameLen_ = 0;
-  char attrName_[24] = {};
-  uint8_t attrNameLen_ = 0;
-  char attrVal_[128] = {};
-  uint8_t attrValLen_ = 0;
-  char tagId_[128] = {};
-  uint8_t tagIdLen_ = 0;
-  char entityBuf_[16] = {};
-  uint8_t entityLen_ = 0;
+  bool tagIsTarget_ = false;
   char utf8Buf_[4] = {};
   uint8_t utf8Len_ = 0;
   uint8_t utf8Need_ = 0;

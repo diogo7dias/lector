@@ -1,6 +1,7 @@
 add_executable(FootnotePopupTest
   FootnotePopupTest.cpp
   ${REPO_ROOT}/lib/Epub/Epub/FootnoteExtractor.cpp
+  ${REPO_ROOT}/lib/Epub/Epub/HtmlTokenizer.cpp
   ${REPO_ROOT}/test/fuzz/chapter/links.cpp
   ${REPO_ROOT}/lib/Epub/Epub/converters/ImageToFramebufferDecoder.cpp
   ${REPO_ROOT}/lib/Epub/Epub/parsers/ChapterHtmlSlimParser.cpp
