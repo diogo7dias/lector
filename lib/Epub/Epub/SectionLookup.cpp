@@ -107,29 +107,28 @@ void Section::findAnchors(AnchorQuery* queries, const size_t count) const {
   }
 }
 
+bool Section::openParagraphLut(HalFile& f, uint32_t& lutOffset, uint16_t& count) const {
+  if (!Storage.openFileForRead("SCT", filePath, f)) return false;
+  // readPod zeroes on a short read, so a truncated header fails the zero checks below.
+  if (!f.seek(PARAGRAPH_LUT_FIELD) || !serialization::readPod(f, lutOffset) || lutOffset == 0 ||
+      lutOffset >= f.size()) {
+    return false;
+  }
+  return f.seek(lutOffset) && serialization::readPod(f, count) && count != 0;
+}
+
+bool Section::openVisibleLut(HalFile& f, uint16_t& count, bool& partial) const {
+  if (!Storage.openFileForRead("SCT", filePath, f) || f.size() < HEADER_SIZE || !readKnownVersion(f, &partial)) {
+    return false;
+  }
+  return f.seek(PAGE_COUNT_FIELD) && serialization::readPod(f, count);
+}
+
 std::optional<uint16_t> Section::getPageForParagraphIndex(const uint16_t pIndex) const {
   HalFile f;
-  if (!Storage.openFileForRead("SCT", filePath, f)) {
-    return std::nullopt;
-  }
-
-  const uint32_t fileSize = f.size();
-  f.seek(PARAGRAPH_LUT_FIELD);
-  uint32_t paragraphLutOffset;
-  serialization::readPod(f, paragraphLutOffset);
-  if (paragraphLutOffset == 0 || paragraphLutOffset >= fileSize) {
-    return std::nullopt;
-  }
-
-  f.seek(paragraphLutOffset);
+  uint32_t lutOffset;
   uint16_t count;
-  serialization::readPod(f, count);
-  if (count == 0) {
-    return std::nullopt;
-  }
-
-  const uint32_t lutEnd = paragraphLutOffset + sizeof(uint16_t) + count * sizeof(uint16_t);
-  if (lutEnd > fileSize) {
+  if (!openParagraphLut(f, lutOffset, count) || lutOffset + sizeof(uint16_t) + count * sizeof(uint16_t) > f.size()) {
     return std::nullopt;
   }
 
@@ -154,31 +153,18 @@ std::optional<uint16_t> Section::getParagraphIndexForPage(const uint16_t page) c
   }
 
   HalFile f;
-  if (!Storage.openFileForRead("SCT", filePath, f)) {
-    return std::nullopt;
-  }
-
-  const uint32_t fileSize = f.size();
-  f.seek(PARAGRAPH_LUT_FIELD);
-  uint32_t paragraphLutOffset;
-  serialization::readPod(f, paragraphLutOffset);
-  if (paragraphLutOffset == 0 || paragraphLutOffset >= fileSize) {
-    return std::nullopt;
-  }
-
-  f.seek(paragraphLutOffset);
+  uint32_t lutOffset;
   uint16_t count;
-  serialization::readPod(f, count);
-  if (count == 0 || page >= count) {
+  if (!openParagraphLut(f, lutOffset, count) || page >= count) {
     return std::nullopt;
   }
 
-  const uint32_t entryEnd = paragraphLutOffset + sizeof(uint16_t) + (page + 1) * sizeof(uint16_t);
-  if (entryEnd > fileSize) {
+  const uint32_t entry = lutOffset + sizeof(uint16_t) + page * sizeof(uint16_t);
+  if (entry + sizeof(uint16_t) > f.size()) {
     return std::nullopt;
   }
 
-  f.seek(paragraphLutOffset + sizeof(uint16_t) + page * sizeof(uint16_t));
+  f.seek(entry);
   uint16_t pIdx;
   serialization::readPod(f, pIdx);
   return pIdx;
@@ -195,31 +181,14 @@ std::optional<uint16_t> Section::pagesUntilNextParagraph(const uint16_t page) co
   }
 
   HalFile f;
-  if (!Storage.openFileForRead("SCT", filePath, f)) {
-    return std::nullopt;
-  }
-
-  const uint32_t fileSize = f.size();
-  f.seek(PARAGRAPH_LUT_FIELD);
-  uint32_t paragraphLutOffset;
-  serialization::readPod(f, paragraphLutOffset);
-  if (paragraphLutOffset == 0 || paragraphLutOffset >= fileSize) {
-    return std::nullopt;
-  }
-
-  f.seek(paragraphLutOffset);
+  uint32_t lutOffset;
   uint16_t count;
-  serialization::readPod(f, count);
-  if (count == 0 || page >= count) {
+  if (!openParagraphLut(f, lutOffset, count) || page >= count ||
+      lutOffset + sizeof(uint16_t) + count * sizeof(uint16_t) > f.size()) {
     return std::nullopt;
   }
 
-  const uint32_t lutEnd = paragraphLutOffset + sizeof(uint16_t) + count * sizeof(uint16_t);
-  if (lutEnd > fileSize) {
-    return std::nullopt;
-  }
-
-  f.seek(paragraphLutOffset + sizeof(uint16_t) + page * sizeof(uint16_t));
+  f.seek(lutOffset + sizeof(uint16_t) + page * sizeof(uint16_t));
   uint16_t here;
   serialization::readPod(f, here);
 
@@ -234,36 +203,17 @@ std::optional<uint16_t> Section::pagesUntilNextParagraph(const uint16_t page) co
 }
 
 std::optional<uint16_t> Section::getPageForListItemIndex(const uint16_t liIndex) const {
+  // The li LUT has no count of its own; it shares the paragraph LUT's.
   HalFile f;
-  if (!Storage.openFileForRead("SCT", filePath, f)) {
-    return std::nullopt;
-  }
-
-  const uint32_t fileSize = f.size();
-  f.seek(LI_LUT_FIELD);
-  uint32_t liLutOffset;
-  serialization::readPod(f, liLutOffset);
-  if (liLutOffset == 0 || liLutOffset >= fileSize) {
-    return std::nullopt;
-  }
-
-  // The li LUT shares count with the paragraph LUT; read count from paragraphLutOffset
-  f.seek(PARAGRAPH_LUT_FIELD);
   uint32_t paragraphLutOffset;
-  serialization::readPod(f, paragraphLutOffset);
-  if (paragraphLutOffset == 0 || paragraphLutOffset >= fileSize) {
-    return std::nullopt;
-  }
-
-  f.seek(paragraphLutOffset);
   uint16_t count;
-  serialization::readPod(f, count);
-  if (count == 0) {
+  if (!openParagraphLut(f, paragraphLutOffset, count)) {
     return std::nullopt;
   }
 
-  const uint32_t lutEnd = liLutOffset + count * sizeof(uint16_t);
-  if (lutEnd > fileSize) {
+  uint32_t liLutOffset;
+  if (!f.seek(LI_LUT_FIELD) || !serialization::readPod(f, liLutOffset) || liLutOffset == 0 || liLutOffset >= f.size() ||
+      liLutOffset + count * sizeof(uint16_t) > f.size()) {
     return std::nullopt;
   }
 
@@ -287,19 +237,9 @@ std::optional<uint32_t> Section::getVisibleTextOffsetForPage(const uint16_t page
   }
 
   HalFile f;
-  if (!Storage.openFileForRead("SCT", filePath, f) || f.size() < HEADER_SIZE) {
-    return std::nullopt;
-  }
-
-  bool partial = false;
-  if (!readKnownVersion(f, &partial)) {
-    return std::nullopt;
-  }
-
-  f.seek(PAGE_COUNT_FIELD);
   uint16_t count;
-  serialization::readPod(f, count);
-  if (page >= count) {
+  bool partial = false;
+  if (!openVisibleLut(f, count, partial) || page >= count) {
     return std::nullopt;
   }
 
@@ -342,19 +282,9 @@ std::optional<uint16_t> Section::getPageForVisibleTextOffset(const uint32_t offs
   }
 
   HalFile f;
-  if (!Storage.openFileForRead("SCT", filePath, f) || f.size() < HEADER_SIZE) {
-    return std::nullopt;
-  }
-
-  bool partial = false;
-  if (!readKnownVersion(f, &partial)) {
-    return std::nullopt;
-  }
-
-  f.seek(PAGE_COUNT_FIELD);
   uint16_t count;
-  serialization::readPod(f, count);
-  if (count == 0) {
+  bool partial = false;
+  if (!openVisibleLut(f, count, partial) || count == 0) {
     return std::nullopt;
   }
 
