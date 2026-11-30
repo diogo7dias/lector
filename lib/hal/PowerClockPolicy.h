@@ -11,8 +11,4 @@ constexpr bool shouldDisableBbpll(const int targetMhz, const bool wifiActive, co
   return targetMhz < 80 && !wifiActive && !usbConnected && !usbSerialJtagActive;
 }
 
-// Valid 40 MHz XTAL divisors (10, 20, 40 MHz) plus the lowest PLL step (80 MHz)
-// for the compile-time LECTOR_LOW_POWER_FREQ_MHZ knob.
-constexpr bool isValidLowPowerFreqMhz(const int mhz) { return mhz == 10 || mhz == 20 || mhz == 40 || mhz == 80; }
-
 }  // namespace power_clock
