@@ -1,5 +1,6 @@
 add_executable(KOReaderXPathResolverTest
   KOReaderXPathResolverTest.cpp
+  ChapterGoldenTest.cpp
   ${REPO_ROOT}/lib/KOReaderSync/ChapterXPathResolver.cpp
   ${REPO_ROOT}/lib/Utf8/Utf8.cpp
   ${REPO_ROOT}/lib/expat/xmlparse.c
@@ -19,6 +20,7 @@ target_include_directories(KOReaderXPathResolverTest PRIVATE
 target_compile_definitions(KOReaderXPathResolverTest PRIVATE
   XML_CONTEXT_BYTES=1024
   XML_GE=0
+  CHAPTER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/chapters"
 )
 
 target_link_libraries(KOReaderXPathResolverTest PRIVATE
