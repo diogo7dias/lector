@@ -114,6 +114,11 @@ class TxtReaderActivity final : public TxtBookActivity {
     relayoutForFontChange();
   }
   bool runBoundAction(uint8_t function) override;
+  // TXT pages are a grid of lines with no paragraph gap, so Paragraph Spacing would flip a
+  // setting this layout never reads.
+  bool lightPanelOffers(const uint8_t action) const override {
+    return action != CrossPointSettings::LP_MENU_TOGGLE_PARAGRAPH_SPACING;
+  }
   bool appliesNightMode() const override { return true; }
   void onRevealed() override { pagesUntilFullRefresh = 0; }
   bool handleForcedRefresh() override {

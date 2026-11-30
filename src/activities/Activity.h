@@ -102,6 +102,12 @@ class Activity {
     (void)delta;
     return false;
   }
+  // Whether the light panel's action grid offers `action` on this screen. A reader whose
+  // layout ignores a setting leaves its tile out rather than show a button that does nothing.
+  virtual bool lightPanelOffers(uint8_t action) const {
+    (void)action;
+    return true;
+  }
   // Optional second stepper row below the first aux row (e.g. Library Filter below Sort).
   virtual bool lightPanelAux2Text(char* out, size_t length) const {
     (void)out;

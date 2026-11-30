@@ -2,6 +2,8 @@ import { test, expect } from 'e2e';
 
 // Open a Markdown file from /read on X4 (button-driven), verify rendered text and page turn,
 // open the Book Menu popup, enter Text Settings, and verify Back returns cleanly to the page.
+// Then the quick panel's Paragraph Spacing tile relays the page and the book keeps it on
+// reopen, and a .txt book leaves the tile out (its line grid has no paragraph gap).
 // Named zzz- to run last on the board, starting where zz-back-returns.e2e.ts leaves Home (Settings row).
 test('opens a Markdown file, turns a page, enters Text Settings, and returns via Back', async ({ app, screen }) => {
   await app.open('/');
@@ -77,7 +79,49 @@ test('opens a Markdown file, turns a page, enters Text Settings, and returns via
   await press('Back');
   await expect.poll(body, { timeout: 30_000 }).toEqual(page1);
 
-  // Back from MarkdownReader leaves the book cleanly back to FileBrowser -> Home.
+  // A Power double click opens the quick panel; the log names how many grid buttons it holds.
+  const log = async () => (await fetch(`${app.baseUrl}/log`)).text();
+  const openPanel = async () => {
+    const from = (await log()).length;
+    expect((await fetch(`${app.baseUrl}/double/power`, { method: 'POST' })).ok).toBe(true);
+    await expect(busy).toHaveText('no', { timeout: 60_000 });
+    const opened = /\[PANEL\] Open \((\d+) actions\)/;
+    await expect.poll(async () => opened.test((await log()).slice(from)), { timeout: 30_000 }).toBe(true);
+    return Number((await log()).slice(from).match(opened)?.[1]);
+  };
+  // In a book the grid is Refresh, Rotate / Night, Status Bar / Calm, Reader Settings /
+  // Left-Justify, Paragraph Spacing; the cursor opens on Refresh and Down moves a row.
+  const toggleSpacing = async () => {
+    expect(await openPanel()).toBe(8);
+    await press('Down', 3);
+    await press('Right');
+    await press('Confirm');
+  };
+  await toggleSpacing();
+  await expect.poll(body, { message: 'spacing tile relaid the page', timeout: 30_000 }).not.toEqual(page1);
+  const tight = await body();
+
+  // Leave and reopen the book: the per-book setting holds.
+  await press('Back');
+  await expect(activity).toHaveText('FileBrowser', { timeout: 30_000 });
+  await press('Down', 2); // the browser comes back on Search
+  await press('Confirm');
+  await expect(activity).toHaveText('MarkdownReader', { timeout: 60_000 });
+  await expect.poll(body, { message: 'spacing survives reopening the book', timeout: 30_000 }).toEqual(tight);
+  await toggleSpacing();
+  await expect.poll(body, { message: 'second tap restores the spacing', timeout: 30_000 }).toEqual(page1);
+
+  // z_text_sample.txt, the row below: one button fewer, Paragraph Spacing left out.
+  await press('Back');
+  await expect(activity).toHaveText('FileBrowser', { timeout: 30_000 });
+  await press('Down', 3);
+  await press('Confirm');
+  await expect(activity).toHaveText('TxtReader', { timeout: 60_000 });
+  expect(await openPanel()).toBe(7);
+  await press('Back');
+  await expect(activity).toHaveText('TxtReader');
+
+  // Back from the reader leaves the book cleanly back to FileBrowser -> Home.
   await press('Back');
   await expect(activity).toHaveText('FileBrowser', { timeout: 30_000 });
   await press('Back');

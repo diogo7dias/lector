@@ -117,8 +117,11 @@ void ActivityManager::buildLightPanelContext(light_panel::Context& context) {
   const uint8_t* actions = inBook ? IN_BOOK_ACTIONS : OUT_OF_BOOK_ACTIONS;
   const int count =
       inBook ? static_cast<int>(std::size(IN_BOOK_ACTIONS)) : static_cast<int>(std::size(OUT_OF_BOOK_ACTIONS));
-  context.actionCount = std::min(count, light_panel::kMaxActions);
-  for (int i = 0; i < context.actionCount; ++i) context.actions[i] = actions[i];
+  context.actionCount = 0;
+  for (int i = 0; i < count && context.actionCount < light_panel::kMaxActions; ++i) {
+    if (currentActivity && !currentActivity->lightPanelOffers(actions[i])) continue;
+    context.actions[context.actionCount++] = actions[i];
+  }
   if (Frontlight.hasColorTemperature() && context.actionCount < light_panel::kMaxActions) {
     context.actions[context.actionCount++] = CrossPointSettings::LP_MENU_CANDLE_FADE;
   }

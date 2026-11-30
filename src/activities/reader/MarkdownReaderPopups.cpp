@@ -118,6 +118,16 @@ bool MarkdownReaderActivity::runBoundAction(const uint8_t function) {
     relayoutPreservingPercent();
     return true;
   }
+  if (function == CrossPointSettings::LP_MENU_TOGGLE_PARAGRAPH_SPACING) {
+    // Per-book, like alignment beside it.
+    prefs_.extraParagraphSpacing = prefs_.extraParagraphSpacing ? 0 : 1;
+    prefsCustom_ = true;
+    writeReaderOverride();
+    quietBuild_ = true;
+    pagesUntilFullRefresh_ = 0;
+    relayoutPreservingPercent();
+    return true;
+  }
   switch (simple_reader_shortcut::resolve(function, /*supportsStatusBarToggle=*/true)) {
     case simple_reader_shortcut::Action::ToggleStatusBar:
       prefs_.statusBarEnabled = prefs_.statusBarEnabled ? 0 : 1;
