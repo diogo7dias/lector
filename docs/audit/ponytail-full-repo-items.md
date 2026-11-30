@@ -10,6 +10,7 @@ are at `d8fa12e648`. "Gate" means `gh_release` and `x4pro` build plus ctest.
   `test/sleep_favorites/SleepImageMoveTest.cpp` (228),
   `test/sleep_favorites/WallpaperNeighbourTest.cpp` (100), two lines of
   `test/sleep_favorites/CMakeLists.txt`.
+- History: the bulk wallpaper moves were removed in `dc49769409`; these helpers stayed.
 - Evidence: no production file includes any of the three headers; `moveImagesByFavorite`,
   `countImagesByFavorite`, `neighbourWallpaper` and `SdSleepImageFs` have no caller in
   `src/` or `lib/`; zero matching symbols in the C3 ELF.
@@ -28,10 +29,12 @@ are at `d8fa12e648`. "Gate" means `gh_release` and `x4pro` build plus ctest.
   `HalPowerManager::getBatteryMillivolts` `lib/hal/HalPowerManager.cpp:325` (4),
   `EpubReaderActivity::readerOverridePath`
   `src/activities/reader/EpubReaderActivityPrefs.cpp:23` (2).
-- Called only by tests: `FsHelpers::finalPathForPartial` `lib/FsHelpers/FsHelpers.cpp:208`,
-  `TransferSession::hasResumablePartialFile`
-  `lib/NearbyFileTransfer/NearbyFileSession.cpp:376`, `nearby_position::setAnchor`
-  `lib/NearbyPositionSync/NearbyPositionProtocol.cpp:140`.
+- Called only by tests: `FsHelpers::finalPathForPartial` `lib/FsHelpers/FsHelpers.cpp:208`
+  and `nearby_position::setAnchor` `lib/NearbyPositionSync/NearbyPositionProtocol.cpp:140`.
+- Kept: `TransferSession::hasResumablePartialFile`
+  (`lib/NearbyFileTransfer/NearbyFileSession.cpp:376`) is also test-only, but
+  `NearbyFileResumeTest` uses it to assert that a stopped transfer keeps its partial
+  file. That is a data-loss check, so it stays.
 - Header with a test and no user: `src/util/RecentWordList.h` (26) and `test/recent_words/` (53).
 - Lines: about 190 with declarations and the tests that go with them. Risk: low.
   `getBatteryMillivolts` is a read-out, not a calibration knob.
@@ -87,8 +90,11 @@ are at `d8fa12e648`. "Gate" means `gh_release` and `x4pro` build plus ctest.
   `generate_br_section_break_epub.py` (274), `generate_supsub_test_epub.py` (232),
   `generate_dictionary_synonyms_test_epub.py` (145), `generate_publisher_styling_epub.py` (82),
   `generate_inline_images_epub.py` (78), `generate_page_list_epub.py` (58).
-- Evidence: no file in the repo names any of them. Their outputs are committed in
-  `test/epubs/`, so the fixtures survive.
+- Evidence: no file in the repo names any of them. Eight write into `test/epubs/`, where
+  the output is committed, so those fixtures survive. Two do not:
+  `generate_test_bmps.py` writes `./test_bmps/` and `generate_userguide_epub.py` writes
+  `CrossPoint_User_Guide.epub`; neither output is tracked, so deleting those two removes
+  the only way to make them.
 - Cut: delete, or keep only the three written for lector (inline images, page list,
   publisher styling, all October 2026). The rest came with CrossPoint.
 - Lines: 3,991. Risk: low; the cost is losing the recipe for a fixture.

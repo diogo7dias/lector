@@ -11,7 +11,8 @@ P1 and P7 of that audit are still open and appear here as C3 and C10.
 ## Verdict
 
 The firmware code is lean for its size. A copy-paste scan of `src/` and `lib/` (vendored code
-excluded, 12-line window) found 633 duplicated lines, and every `-D` flag in `platformio.ini` has a consumer.
+excluded, 12-line window) found 633 duplicated lines, and each of the 45 `-D` flags in `platformio.ini` has a consumer (grep over the repo,
+the SDK and the fetched libraries).
 Most removable lines are inert files (old fixture generators, mockups) and test
 scaffolding, not firmware. No cut here frees a meaningful amount of C3 heap; the flash
 effect of the safe cuts is zero, because the linker already drops the dead code.
@@ -63,7 +64,9 @@ ship alone.
 
 Totals are computed from this table by `awk`, not by eye:
 
-- All items: 11,603 lines.
+- All items: 11,603 lines. That number is not the advice: 7,491 of it is inert files (C6,
+  C7), and 1,302 is C19 and C20, which this report recommends keeping. Recommended
+  firmware and test cuts (all items but C6, C7, C19, C20): 2,810 lines.
 - By risk: low 9,451 lines (12 items), medium 550 (5 items), high 1,602 (3 items).
 - Firmware and test code only (without the inert files C6 and C7): 4,112 lines.
 - Dependencies removable: 1 with no behaviour change (`Imu`, C18); up to 3 more behind
@@ -74,15 +77,24 @@ Counts line (regenerate with the command at the end of this file):
 
 ## Dead code
 
-- Never linked, no caller: C1, C2 (linker map plus grep).
+- Never linked, no caller: C1, C2 (linker map plus grep). Both are leftovers: `git log -S`
+  shows the wallpaper bulk moves were removed in `dc49769409` and dictionary lookup
+  history in `7d7c15db07`, and the helpers stayed behind.
 - Compiled and dropped, left alone: freeink-sdk drivers for other boards
   (`PaperMonoDriver` 58 functions, `Ed2208M5Driver` 37, `LgfxEpdDriver`, `M5OfficialDriver`,
   `Uc8253MurphyDriver`) and 36 `InputManager` functions. They cost no flash. Cutting them
   makes the fork diverge from Free-Ink for no gain.
-- Compiled-out code: none found. No `#if 0`, and no `#ifdef` whose macro is never defined.
-- Unreachable settings: not found. A grep of all 165 fields in `CrossPointSettings.h` for
-  readers outside the settings files found a reader for each. Not exhaustive for
-  `ReaderPrefs.h`.
+- Compiled-out code: no `#if 0`, and no `#ifdef` whose macro is never defined. Two
+  switches are constant in every build: `ENABLE_SERIAL_LOG` is set by all six envs, so its
+  three `#ifdef` sites (`src/main.cpp:313`, `lib/Logging/Logging.h:51`,
+  `lib/hal/HalPowerManager.cpp:252`) are always true; `LECTOR_X4PRO_SWAP_MIDS` is 0
+  (`lib/hal/HalDisplay.cpp:250`) and stays as a panel calibration knob. The scan cannot
+  see every `#if X` with a constant X, so this is not exhaustive.
+- Unreachable settings: none found, partly verified. Of the names declared in
+  `CrossPointSettings.h`, all but 21 fields are read directly outside the settings files.
+  The 20 button-binding fields are read through `buttonBinding()` (4 callers) and
+  `touchSleep` through `touchSleepMs()` (5 callers). `ReaderPrefs.h` and the per-row
+  visibility of `SettingsList.h` were not checked.
 
 ## Duplicate implementations
 
@@ -117,7 +129,28 @@ Measured in the C3 image, listed so the numbers exist: built-in ChareInk 12 pt 1
 reading font, which is stale); wolfSSL 265 KB; expat 62 KB; KOReader Sync 55 KB;
 `FilesPageHtml` 42 KB; `jszip_minJs` 28 KB; `epub_optimizerJs` 17 KB.
 
+## Coverage
+
+| Area | Method | Read in full |
+|------|--------|--------------|
+| `src/`, `lib/` (own code) | linker map, caller grep, clone scan, helper-name grep | no; only the files cited |
+| `lib/` vendored (expat, miniz, uzlib, MiniBidi) | who uses it, flash size | no, by design |
+| freeink-sdk (linked libs) | linker map, include grep per library | no |
+| `src/network/html/` | function list, clone scan, P7 range read | partly (`FilesPage.html` upload and article code) |
+| `scripts/`, `bin/`, `mockups/` | reference grep per file | no |
+| `sim/`, `test/` | clone scan, CMake registration, stub count | no |
+| `platformio.ini` | read in full, consumer grep per flag | yes |
+
+The "lean" verdict rests on these tool passes. `src/activities/settings`, the web server
+C++ and the SDK were not read line by line.
+
 ## Not verified
+
+- X4 Pro dead code. The linker pass used the C3 image only. Code that exists only on the
+  S3 boards (TTF fonts, touch, frontlight, USB Drive) had no dead-code pass, and a function
+  dropped on C3 can be live there: `ZipFile::buildEntryIndex` is dropped on C3 and called
+  at `lib/Epub/Epub.cpp:890`. Every function listed in C1 and C2 was grepped across all of
+  `src/` and `lib/`, so those hold for every board.
 
 - `std::function` appears 95 times in 36 files against the repo's own rule. The flash cost
   was not measured, so it is not listed as a cut.
