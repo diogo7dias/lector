@@ -6,7 +6,6 @@
 #include <I18n.h>
 
 #include <algorithm>
-#include <climits>
 
 #include "CrossPointSettings.h"
 #include "components/UITheme.h"
@@ -54,7 +53,7 @@ bool QuoteSelectActivity::showPage(const int number) {
   auto loaded = section->loadPage(number);
   if (!loaded) return false;  // keep the page already on screen
   page = std::move(loaded);
-  extractWords();
+  rowCount = extractPageWords(renderer, *page, marginLeft, marginTop, fontId, /*selectableOnly=*/false, words);
   return true;
 }
 
@@ -101,92 +100,6 @@ bool QuoteSelectActivity::retreatPage() {
   return true;
 }
 
-void QuoteSelectActivity::extractWords() {
-  words.clear();
-  words.reserve(128);
-  rowCount = 0;
-
-  // Merge the page's codepoints into the SD font's advance table first so word
-  // widths measure on the in-RAM path (no per-word SD glyph loads). Built-in
-  // fonts skip this. Every token is kept — punctuation included — so the joined
-  // quote reproduces the passage.
-  std::string pageText;
-  pageText.reserve(2048);
-  uint8_t styleMask = 0;
-
-  // Paragraph ordinal of the paragraph this page OPENS inside. Ordinals sit only
-  // on a paragraph's first line, so a page that begins mid-paragraph carries none
-  // until the next paragraph starts: the one before that first ordinal is the one
-  // the page opened in. A page wholly inside one long paragraph has no ordinal at
-  // all — then it stays 0, meaning "unknown", and the underline search later falls
-  // back to the whole chapter.
-  uint16_t runningOrdinal = 0;
-  for (const auto& element : page->elements) {
-    if (element->getTag() != TAG_PageLine) continue;
-    const uint16_t ordinal = static_cast<const PageLine*>(element.get())->getParagraphOrdinal();
-    if (ordinal != 0) {
-      runningOrdinal = static_cast<uint16_t>(ordinal - 1);
-      break;
-    }
-  }
-
-  for (const auto& element : page->elements) {
-    if (element->getTag() != TAG_PageLine) continue;
-    const auto* line = static_cast<const PageLine*>(element.get());
-    if (line->getParagraphOrdinal() != 0) runningOrdinal = line->getParagraphOrdinal();
-    const auto& block = line->getBlock();
-    if (!block || !block->valid()) continue;
-
-    bool rowHasWords = false;
-    for (uint16_t i = 0; i < block->wordCount(); i++) {
-      WordBox box;
-      box.x = static_cast<int16_t>(line->xPos + block->wordXpos(i) + marginLeft);
-      box.y = static_cast<int16_t>(line->yPos + marginTop + block->wordBoxTop(renderer, fontId, i));
-      box.width = 0;   // measured below, once the advance table is ready
-      box.height = 0;  // likewise, with the font resolved
-      box.row = rowCount;
-      box.paragraphOrdinal = runningOrdinal;
-      box.index = i;
-      box.block = block.get();
-      words.push_back(box);
-      rowHasWords = true;
-
-      pageText.append(box.text());
-      pageText.push_back(' ');
-      styleMask |= static_cast<uint8_t>(1u << (static_cast<uint8_t>(block->wordStyle(i)) & 0x03));
-    }
-    if (rowHasWords) rowCount++;
-  }
-
-  if (styleMask == 0) styleMask = 0x01;  // REGULAR
-  // ponytail: a page with more sizes than this measures the rest off the SD card, just slower.
-  int readied[4];
-  size_t readiedCount = 0;
-  for (auto& word : words) {
-    const int font = word.block->wordRenderFont(renderer, fontId, word.index);
-    if (readiedCount < 4 && std::find(readied, readied + readiedCount, font) == readied + readiedCount) {
-      renderer.ensureSdCardFontReady(font, pageText.c_str(), styleMask);
-      readied[readiedCount++] = font;
-    }
-    word.width = static_cast<int16_t>(word.block->wordWidth(renderer, fontId, word.index));
-    word.height = static_cast<int16_t>(renderer.getLineHeight(font));
-  }
-}
-
-int QuoteSelectActivity::closestInRow(const uint16_t row, const int centerX) const {
-  int best = -1;
-  int bestDistance = INT_MAX;
-  for (int i = 0; i < static_cast<int>(words.size()); i++) {
-    if (words[i].row != row) continue;
-    const int distance = std::abs(words[i].x + words[i].width / 2 - centerX);
-    if (distance < bestDistance) {
-      bestDistance = distance;
-      best = i;
-    }
-  }
-  return best;
-}
-
 // Move the cursor to an absolute word index, refusing anything before the first
 // selectable word of this page. Returns false when the target is out of range.
 bool QuoteSelectActivity::moveCursorTo(const int index) {
@@ -213,7 +126,7 @@ void QuoteSelectActivity::moveVertical(const int direction) {
     return;
   }
 
-  const WordBox& current = words[cursor];
+  const PageWord& current = words[cursor];
   const int centerX = current.x + current.width / 2;
   int targetRow = static_cast<int>(current.row) + direction;
   if (targetRow < 0 || targetRow >= static_cast<int>(rowCount)) {
@@ -225,7 +138,7 @@ void QuoteSelectActivity::moveVertical(const int direction) {
     targetRow = (direction > 0) ? 0 : static_cast<int>(rowCount) - 1;
   }
 
-  if (!moveCursorTo(closestInRow(static_cast<uint16_t>(targetRow), centerX))) {
+  if (!moveCursorTo(closestInRow(words, static_cast<uint16_t>(targetRow), centerX))) {
     // The nearest word in that row sits before the start word (SelectEnd on the start
     // page): fall back to the start word rather than leaving the cursor stuck.
     moveCursorTo(firstSelectedOnPage());
@@ -237,7 +150,7 @@ void QuoteSelectActivity::moveVertical(const int direction) {
 void QuoteSelectActivity::setStartWord(const int index) {
   startWord = index;
   startAnchor.spine = static_cast<uint16_t>(spineIndex);
-  startAnchor.paragraph = words[index].paragraphOrdinal;
+  startAnchor.paragraph = paragraphOrdinalOf(*page, words[index].block);
   startAnchor.wordHint = static_cast<uint16_t>(index);
   startAnchor.valid = true;
 }
@@ -427,7 +340,7 @@ void QuoteSelectActivity::render(RenderLock&&) {
 
   if (!words.empty()) {
     if (phase == Phase::SelectStart) {
-      const WordBox& w = words[cursor];
+      const PageWord& w = words[cursor];
       renderer.fillRect(w.x - 1, w.y - 1, w.width + 2, w.height + 2, true);
       w.block->drawWord(renderer, fontId, w.index, w.x, w.y, false);
     } else {

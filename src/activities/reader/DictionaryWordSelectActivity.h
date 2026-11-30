@@ -6,6 +6,7 @@
 #include <memory>
 #include <vector>
 
+#include "PageWords.h"
 #include "activities/Activity.h"
 #include "util/Dictionary.h"
 
@@ -34,23 +35,8 @@ class DictionaryWordSelectActivity final : public Activity {
   bool appliesNightMode() const override { return true; }
 
  private:
-  // Screen box of one selectable word. `text` points into the owned Page's
-  // TextBlock arena (NUL-terminated), valid for this activity's lifetime.
-  struct WordBox {
-    int16_t x;
-    int16_t y;
-    int16_t width;
-    int16_t height;
-    uint16_t row;
-    uint16_t index;  // into block; both live as long as the page
-    const TextBlock* block;
-    const char* text() const { return block->wordText(index); }
-  };
-
   enum class Popup : uint8_t { None, Busy, NotFound, Error };
 
-  void extractWords();
-  int closestInRow(uint16_t row, int centerX) const;
   int wordAt(int x, int y) const;
   void moveVertical(int direction);
   void performLookup();
@@ -63,7 +49,7 @@ class DictionaryWordSelectActivity final : public Activity {
   const int fontId;
   const std::string bookTitle;
 
-  std::vector<WordBox> words;
+  std::vector<PageWord> words;
   int selected = 0;
   uint16_t rowCount = 0;
 
