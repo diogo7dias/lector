@@ -1,11 +1,14 @@
 add_executable(BookSearchTest
   BookSearchTest.cpp
+  ${REPO_ROOT}/lib/Epub/Epub/HtmlTokenizer.cpp
+  ${REPO_ROOT}/lib/Utf8/Utf8.cpp
   ${REPO_ROOT}/lib/Epub/Epub/htmlEntities.cpp
 )
 
 target_include_directories(BookSearchTest PRIVATE
   ${REPO_ROOT}/src
   ${REPO_ROOT}/lib/Epub
+  ${REPO_ROOT}/lib/Utf8
 )
 
 target_link_libraries(BookSearchTest PRIVATE
@@ -22,6 +25,7 @@ add_executable(BookSearchParserParityTest
   ${REPO_ROOT}/lib/Epub/Epub/converters/ImageToFramebufferDecoder.cpp
   ${REPO_ROOT}/lib/Epub/Epub/parsers/ChapterHtmlSlimParser.cpp
   ${REPO_ROOT}/lib/Epub/Epub/FootnoteExtractor.cpp
+  ${REPO_ROOT}/lib/Epub/Epub/HtmlTokenizer.cpp
   ${REPO_ROOT}/lib/Epub/Epub/parsers/VoidTagFixer.cpp
   ${REPO_ROOT}/lib/Epub/Epub/Page.cpp
   ${REPO_ROOT}/lib/Epub/Epub/ParsedText.cpp

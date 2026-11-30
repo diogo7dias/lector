@@ -142,6 +142,25 @@ TEST(BookSearchTest, SnippetRespectsUtf8BoundariesAndByteCap) {
   }
 }
 
+TEST(BookSearchTest, NextChapterStartsCleanAfterOneCutOffMidTag) {
+  // The scanner is reused across spine items: a chapter cut off inside a
+  // comment or an attribute, even with no finishChapter, must not swallow the
+  // start of the next one.
+  HtmlStreamScanner scanner("mark", 32);
+  for (const char* cut : {"<body><p>x<!-- open", "<body><p>x<a href=\"open", "<body><p>x&amp"}) {
+    scanner.beginChapter(0);
+    scanner.feed(cut, std::strlen(cut));
+  }
+  const std::string next = "<body><p>ab mark</p></body>";
+  scanner.beginChapter(1);
+  scanner.feed(next.data(), next.size());
+  scanner.finishChapter();
+
+  ASSERT_EQ(scanner.hits().size(), 1u);
+  EXPECT_EQ(scanner.hits()[0].spineIndex, 1);
+  EXPECT_EQ(scanner.hits()[0].offset, 3u);
+}
+
 TEST(BookSearchTest, TxtStreamScannerTracksExactByteOffsets) {
   const std::string text = "Line one.\nLine two has Treasure inside.\nLine three has another treasure.\n";
 
