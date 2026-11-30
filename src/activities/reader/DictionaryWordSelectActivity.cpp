@@ -6,11 +6,6 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
-#include <algorithm>
-#include <cctype>
-#include <climits>
-#include <cstdlib>
-
 #include "CrossPointSettings.h"
 #include "DictionaryDefinitionActivity.h"
 #include "components/UITheme.h"
@@ -23,23 +18,6 @@ constexpr unsigned long POPUP_DURATION_MS = 1500;
 constexpr unsigned long WORD_REPEAT_START_MS = 500;
 constexpr unsigned long WORD_REPEAT_INTERVAL_MS = 500;
 
-// A token is selectable when it has an ASCII alphanumeric or a non-ASCII
-// codepoint outside U+2000-U+206F (dashes, bullets and other General
-// Punctuation that appear as standalone tokens are not words).
-bool isSelectableToken(const char* text) {
-  for (const uint8_t* p = reinterpret_cast<const uint8_t*>(text); *p != 0; p++) {
-    if (*p < 0x80) {
-      if (std::isalnum(*p)) return true;
-    } else if (*p == 0xE2 && (p[1] == 0x80 || p[1] == 0x81)) {
-      if (p[2] == 0) break;  // truncated sequence: skipping would step past the NUL
-      p += 2;                // skip the 3-byte General Punctuation codepoint
-    } else {
-      return true;
-    }
-  }
-  return false;
-}
-
 }  // namespace
 
 void DictionaryWordSelectActivity::onEnter() {
@@ -48,72 +26,14 @@ void DictionaryWordSelectActivity::onEnter() {
   // fast path (drawHighlightWithSnapshot skips the read), keeping the
   // full-repaint path as the fallback.
   snapshot = makeUniqueNoThrow<uint8_t[]>(SNAPSHOT_CAPACITY);
-  extractWords();
+  rowCount = extractPageWords(renderer, *page, marginLeft, marginTop, fontId, /*selectableOnly=*/true, words);
   // Start on the middle row's word nearest mid-screen instead of top-left:
   // any word on the page is then at most half a page of moves away.
   if (!words.empty()) {
-    const int initial = closestInRow(rowCount / 2, renderer.getScreenWidth() / 2);
+    const int initial = closestInRow(words, rowCount / 2, renderer.getScreenWidth() / 2);
     if (initial >= 0) selected = initial;
   }
   requestUpdate();
-}
-
-void DictionaryWordSelectActivity::extractWords() {
-  words.clear();
-  words.reserve(128);
-  rowCount = 0;
-
-  // Single walk: collect the selectable words while accumulating their text
-  // and styles (~2KB transient string, freed on return). Widths are measured
-  // afterwards: merging the page's codepoints into the SD font's persistent
-  // advance table first keeps getTextAdvanceX on the in-RAM path instead of
-  // loading glyphs from SD one overflow slot at a time.
-  std::string pageText;
-  pageText.reserve(2048);
-  uint8_t styleMask = 0;
-
-  for (const auto& element : page->elements) {
-    if (element->getTag() != TAG_PageLine) continue;
-    const auto* line = static_cast<const PageLine*>(element.get());
-    const auto& block = line->getBlock();
-    if (!block || !block->valid()) continue;
-
-    bool rowHasWords = false;
-    for (uint16_t i = 0; i < block->wordCount(); i++) {
-      const char* text = block->wordText(i);
-      if (!isSelectableToken(text)) continue;
-
-      WordBox box;
-      box.x = static_cast<int16_t>(line->xPos + block->wordXpos(i) + marginLeft);
-      box.y = static_cast<int16_t>(line->yPos + marginTop + block->wordBoxTop(renderer, fontId, i));
-      box.width = 0;   // measured below, once the advance table is ready
-      box.height = 0;  // likewise, with the font resolved
-      box.row = rowCount;
-      box.index = i;
-      box.block = block.get();
-      words.push_back(box);
-      rowHasWords = true;
-
-      pageText.append(text);
-      pageText.push_back(' ');
-      styleMask |= static_cast<uint8_t>(1u << (static_cast<uint8_t>(block->wordStyle(i)) & 0x03));
-    }
-    if (rowHasWords) rowCount++;
-  }
-
-  if (styleMask == 0) styleMask = 0x01;  // REGULAR
-  // ponytail: a page with more sizes than this measures the rest off the SD card, just slower.
-  int readied[4];
-  size_t readiedCount = 0;
-  for (auto& word : words) {
-    const int font = word.block->wordRenderFont(renderer, fontId, word.index);
-    if (readiedCount < 4 && std::find(readied, readied + readiedCount, font) == readied + readiedCount) {
-      renderer.ensureSdCardFontReady(font, pageText.c_str(), styleMask);
-      readied[readiedCount++] = font;
-    }
-    word.width = static_cast<int16_t>(word.block->wordWidth(renderer, fontId, word.index));
-    word.height = static_cast<int16_t>(renderer.getLineHeight(font));
-  }
 }
 
 // Index of the word whose box (with finger-sized slop) contains the touch
@@ -122,7 +42,7 @@ void DictionaryWordSelectActivity::extractWords() {
 int DictionaryWordSelectActivity::wordAt(const int x, const int y) const {
   constexpr int SLOP = 4;  // matches the highlight box (+2) plus finger error
   for (int i = 0; i < static_cast<int>(words.size()); i++) {
-    const WordBox& word = words[i];
+    const PageWord& word = words[i];
     if (x >= word.x - SLOP && x < word.x + word.width + SLOP && y >= word.y - SLOP && y < word.y + word.height + SLOP) {
       return i;
     }
@@ -130,28 +50,12 @@ int DictionaryWordSelectActivity::wordAt(const int x, const int y) const {
   return -1;
 }
 
-// Index of the word in `row` whose horizontal center is closest to centerX;
-// -1 when the row has no words.
-int DictionaryWordSelectActivity::closestInRow(const uint16_t row, const int centerX) const {
-  int best = -1;
-  int bestDistance = INT_MAX;
-  for (int i = 0; i < static_cast<int>(words.size()); i++) {
-    if (words[i].row != row) continue;
-    const int distance = std::abs(words[i].x + words[i].width / 2 - centerX);
-    if (distance < bestDistance) {
-      bestDistance = distance;
-      best = i;
-    }
-  }
-  return best;
-}
-
 void DictionaryWordSelectActivity::moveVertical(const int direction) {
-  const WordBox& current = words[selected];
+  const PageWord& current = words[selected];
   const int targetRow = static_cast<int>(current.row) + direction;
   if (targetRow < 0 || targetRow >= static_cast<int>(rowCount)) return;
 
-  const int best = closestInRow(static_cast<uint16_t>(targetRow), current.x + current.width / 2);
+  const int best = closestInRow(words, static_cast<uint16_t>(targetRow), current.x + current.width / 2);
   if (best >= 0 && best != selected) {
     selected = best;
     requestUpdate();
@@ -257,7 +161,7 @@ void DictionaryWordSelectActivity::loop() {
 // (no buffer / oversize box) — the highlight is drawn regardless, but the
 // next cursor move must do a full repaint.
 bool DictionaryWordSelectActivity::drawHighlightWithSnapshot() {
-  const WordBox& word = words[selected];
+  const PageWord& word = words[selected];
   int hx = word.x - 2;
   int hy = word.y - 2;
   int hw = word.width + 4;
@@ -315,7 +219,7 @@ void DictionaryWordSelectActivity::render(RenderLock&&) {
     renderer.writeFramebufferRegion(snapshotX, snapshotY, snapshotW, snapshotH, snapshot.get());
     // The full path's PrewarmScope cleared the glyph cache on exit; batch-load
     // just the highlighted word's glyphs before drawing them white-on-black.
-    const WordBox& word = words[selected];
+    const PageWord& word = words[selected];
     renderer.getFontCacheManager()->prewarmCache(
         word.block->wordRenderFont(renderer, fontId, word.index), word.text(),
         static_cast<uint8_t>(1u << (static_cast<uint8_t>(word.block->wordStyle(word.index)) & 0x03)));

@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "PageWords.h"
 #include "activities/Activity.h"
 #include "util/QuoteText.h"
 
@@ -47,30 +48,10 @@ class QuoteSelectActivity final : public Activity {
   bool appliesNightMode() const override { return true; }
 
  private:
-  // Screen box of one page token. `text` points into the owned Page's TextBlock
-  // arena (NUL-terminated), valid for this activity's lifetime. Unlike the
-  // dictionary picker, EVERY token is kept (incl. punctuation) so the joined
-  // quote reproduces the passage faithfully.
-  struct WordBox {
-    int16_t x;
-    int16_t y;
-    int16_t width;
-    int16_t height;
-    uint16_t row;
-    // Chapter-local paragraph this word belongs to (0 = not derivable from this
-    // page); saved with the quote so the reader can find it again later.
-    uint16_t paragraphOrdinal;
-    uint16_t index;  // into block; both live as long as the page
-    const TextBlock* block;
-    const char* text() const { return block->wordText(index); }
-  };
-
   enum class Phase : uint8_t { SelectStart, SelectEnd };
   // Which end of the selection the finger is moving.
   enum class Drag : uint8_t { None, Start, End };
 
-  void extractWords();
-  int closestInRow(uint16_t row, int centerX) const;
   bool mayLeavePage() const;
   bool moveCursorTo(int index);
   void moveVertical(int direction);
@@ -120,7 +101,8 @@ class QuoteSelectActivity final : public Activity {
   StrId popupMsg = StrId::STR_DICT_LOOKING_UP;
   unsigned long popupShownAt = 0;  // 0 while the popup is a busy wait, not a timed message
 
-  std::vector<WordBox> words;
+  // Every token, punctuation included, so the joined quote reproduces the passage.
+  std::vector<PageWord> words;
   uint16_t rowCount = 0;
   int cursor = 0;
   int startWord = -1;
