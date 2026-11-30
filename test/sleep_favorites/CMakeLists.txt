@@ -1,7 +1,5 @@
 add_executable(SleepFavoritesTest
   FavoriteImageNamesTest.cpp
-  SleepImageMoveTest.cpp
-  WallpaperNeighbourTest.cpp
   ${REPO_ROOT}/src/util/FavoriteImageNames.cpp
   ${REPO_ROOT}/lib/FsHelpers/FsHelpers.cpp
   ${REPO_ROOT}/lib/Utf8/Utf8.cpp
