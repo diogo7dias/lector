@@ -1,24 +1,8 @@
 import { test, expect } from 'e2e';
 
-// Open the last book in the card's root and turn a page.
-test('opens a book and turns a page', async ({ app, screen }) => {
-  await app.open('/');
-  const activity = screen.getByTestId('activity');
-  const frames = screen.getByTestId('frames');
-  await expect(activity).toHaveText('Home', { timeout: 60_000 });
+import { openBookTest } from '../shared/reading.ts';
 
-  await screen.getByRole('button', { name: 'Confirm' }).click();
-  await expect(activity).toHaveText('FileBrowser', { timeout: 30_000 });
-  await screen.getByRole('button', { name: 'Up' }).click();
-  await screen.getByRole('button', { name: 'Confirm' }).click();
-  await expect(activity).toHaveText('EpubReader', { timeout: 60_000 });
-
-  const before = await frames.textContent();
-  await screen.getByRole('button', { name: 'Right' }).click();
-  await expect(frames).not.toHaveText(before ?? '', { timeout: 30_000 });
-  // A page of text, not a blank or a cleared panel.
-  await expect.poll(async () => Number(await screen.getByTestId('ink').textContent())).toBeGreaterThan(5_000);
-});
+openBookTest();
 
 // A chapter reached by a contents jump is laid out a few pages at a time. Once the reader is
 // idle the build runs on to the chapter's end, so leaving after a page no longer leaves it
