@@ -258,6 +258,25 @@ EndOfBookOptions::Action EndOfBookOptions::handleMenuInput(const MappedInputMana
   return Action::None;
 }
 
+EndOfBookOptions::Action EndOfBookOptions::runMenuInput(const MappedInputManager& input, Activity& reader) {
+  std::string openPath;
+  const Action action = handleMenuInput(input, &openPath);
+  switch (action) {
+    case Action::OpenBook:
+      activityManager.goToReader(openPath);
+      break;
+    case Action::GoHome:
+      activityManager.goHome();
+      break;
+    case Action::Redraw:
+      reader.requestUpdate();
+      break;
+    default:
+      break;
+  }
+  return action;
+}
+
 int EndOfBookOptions::drawFinished(const GfxRenderer& renderer, const Rect& area, int y) const {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const int lineH = renderer.getLineHeight(UI_10_FONT_ID);
