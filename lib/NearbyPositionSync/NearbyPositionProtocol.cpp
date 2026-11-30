@@ -137,10 +137,6 @@ void setDocumentHash(CompactPosition& position, const std::string& hash) {
               std::min(hash.size(), DOCUMENT_HASH_BYTES));
 }
 
-void setAnchor(CompactPosition& position, const std::string& anchor) {
-  copyBounded(position.anchor.data(), position.anchor.size(), anchor.data(), std::min(anchor.size(), MAX_ANCHOR_BYTES));
-}
-
 void setXpath(CompactPosition& position, const std::string& xpath) {
   copyBounded(position.xpath.data(), position.xpath.size(), xpath.data(), std::min(xpath.size(), MAX_XPATH_BYTES));
 }

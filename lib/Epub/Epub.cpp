@@ -427,12 +427,6 @@ void Epub::dropCacheIfSourceChanged() const {
   if (Storage.openFileForWrite("EBP", stampPath, stamp)) stamp.write(&size, sizeof(size));
 }
 
-bool Epub::loadMetadata(std::string& title, std::string& author) {
-  std::string unusedSeries;
-  uint16_t unusedIndex = 0;
-  return loadMetadata(title, author, unusedSeries, unusedIndex);
-}
-
 bool Epub::loadMetadata(std::string& title, std::string& author, std::string& series, uint16_t& seriesIndexX10) {
   title.clear();
   author.clear();

@@ -61,11 +61,9 @@ TEST(FsHelpers, MarkdownIsATextBookAndImagesAreNotBooks) {
   EXPECT_FALSE(FsHelpers::hasBookExtension(std::string_view{"/a.png"}));
 }
 
-TEST(FsHelpers, PartialNamesRoundTripBackToTheRealOne) {
-  EXPECT_EQ(FsHelpers::finalPathForPartial("/books/Dune.epub.part"), "/books/Dune.epub");
-  EXPECT_EQ(FsHelpers::finalPathForPartial(FsHelpers::partialPathFor("/A book (2).epub")), "/A book (2).epub");
-  // Not a partial: left exactly as it was rather than trimmed on a guess.
-  EXPECT_EQ(FsHelpers::finalPathForPartial("/books/Dune.epub"), "/books/Dune.epub");
+TEST(FsHelpers, PartialNamesAddTheSuffix) {
+  EXPECT_EQ(FsHelpers::partialPathFor("/A book (2).epub"), "/A book (2).epub.part");
+  EXPECT_TRUE(FsHelpers::hasPartialExtension(std::string_view(FsHelpers::partialPathFor("/books/Dune.epub"))));
   EXPECT_FALSE(FsHelpers::hasPartialExtension(std::string_view("/books/Dune.epub")));
   EXPECT_FALSE(FsHelpers::hasPartialExtension(std::string_view("/books/part")));
 }

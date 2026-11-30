@@ -141,7 +141,6 @@ class WifiSession {
   bool nextAction(uint32_t nowMs, Action& action);
 
   State state() const { return state_; }
-  static const char* stateName(State state);
   /**
    * True while the screen should ask whether to remember the password. Only a
    * password the reader typed is worth offering; a stored one is already saved.

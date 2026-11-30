@@ -31,7 +31,7 @@ CompactPosition samplePosition(const char* documentHash = HASH_A) {
   pos.hasParagraphIndex = true;
   pos.liIndex = 3;
   pos.hasLiIndex = true;
-  setAnchor(pos, "chapter-7-start");
+  std::strcpy(pos.anchor.data(), "chapter-7-start");
   setXpath(pos, "/body/DocFragment[8]/body/div/p[9]/text().0");
   return pos;
 }
@@ -191,7 +191,8 @@ TEST(NearbyPositionProtocol, RefusesToEncodeAMalformedDocumentHash) {
 
 TEST(NearbyPositionProtocol, TruncatesOverlongAnchorAndXpath) {
   CompactPosition pos = samplePosition();
-  setAnchor(pos, std::string(MAX_ANCHOR_BYTES + 25, 'a'));
+  // No terminator anywhere in the field: the encoder still stops at MAX_ANCHOR_BYTES.
+  pos.anchor.fill('a');
   setXpath(pos, std::string(MAX_XPATH_BYTES + 25, 'x'));
 
   const std::vector<uint8_t> packet = encodeOrDie(PacketType::POSITION, pos, "");
