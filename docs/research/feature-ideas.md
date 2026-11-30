@@ -1,207 +1,205 @@
 # Feature ideas from other readers (research, 2026-11-30)
 
 Research only. Nothing here is decided. Sources: upstream CrossPoint (releases 2.0.0 and
-2.1.0rc, open PRs, issues ranked by 👍), Xteink forks on GitHub, firmware round-ups, and
-KOReader, Kindle and Kobo features. Reddit was not readable from this host (403 on
-old.reddit JSON, 404/429 on the RSS feeds, and the search tools refuse reddit.com), so user
-demand below comes from GitHub 👍 counts, comment counts and fork feature lists instead.
+2.1.0rc, open PRs, issues and discussions ranked by votes), Xteink forks on GitHub, the
+stock XT Licorice firmware, KOReader, and Reddit. Reddit was read through the
+[Arctic Shift](https://arctic-shift.photon-reddit.com) archive (2,300 posts: r/xteink from
+2026-10-05, r/xteinkereader from 2026-11-19, plus top-level comments of the threads cited).
+The archive stores scores at ingest time, so Reddit evidence below is comment counts and
+quotes, not upvotes. GitHub 👍 and comment counts were pulled with `gh` on 2026-11-30.
 
 Checked against lector `origin/main` at f1dfc94c59 (0.66.0): README, USER_GUIDE.md,
-`docs/`, `src/activities/`, release notes 0.52 to 0.66, and the git log for removals.
+`docs/`, `src/`, release notes 0.52 to 0.66, and the git log for removals. "Fit" lines are
+estimates from reading the feature's neighbourhood, not designs.
 
 ## What "Crossing" is
 
-There is no firmware called Crossing. [Product Impossible's ecosystem map](https://productimpossible.com/articles/xteink-firmware-ecosystem/)
-says so directly: several review sites "confidently describe a firmware called 'Crossing,'
-with version numbers and feature lists. There is no such repository anywhere on GitHub."
-The ereadersforum post "Crossing Firmware v1.2.10 for Xteink X3/X4: Cover Grid, In-App
-Fonts, and Better Sync" matches [CrossInk v1.2.10](https://github.com/uxjulia/CrossInk/releases/tag/v1.2.10)
-(2026-05-12: cover grid for recents, SD fonts from upstream, auto page turn interval). So
-"Crossing" is a content-farm garble of **CrossInk**.
+No repository called Crossing was found on GitHub, and Product Impossible's
+[firmware map](https://productimpossible.com/articles/xteink-firmware-ecosystem/) reports
+the same (several review sites describe a "Crossing" firmware that has no repository). The
+title of the ereadersforum post "Crossing Firmware v1.2.10 for Xteink X3/X4: Cover Grid,
+In-App Fonts, and Better Sync for Large Books" matches
+[CrossInk v1.2.10](https://github.com/uxjulia/CrossInk/releases/tag/v1.2.10) (2026-05-12:
+cover grid for recents, SD fonts, auto page turn interval). The ereadersforum pages refuse
+automated fetches, so the post body was not read. Best match: a garbled **CrossInk**. Worth
+asking Diogo where he saw the name.
+
+## The competitor that matters: stock XT Licorice
+
+Xteink's own X4 Pro and X4 Classic firmware, "XT Licorice", now ships every few days and is
+pulling users away from CrossInk and CrossPoint on r/xteink: "Hello Licorice, Bye CrossInk?"
+(122 comments), "Licorice is better than CrossPoint" (73), "Licorice vs. CrossPoint vs.
+CrossInk" (60). What switchers name: near-instant layout with no EPUB optimizer step,
+daily/weekly/monthly reading stats, highlights in two taps, hyphenation with justified text,
+Bluetooth page turners, KOReader sync, OPDS and Calibre, zero margins, a lock screen. One
+user stays on Licorice only for the page turner: "i'm going to stay on licorice even though
+i like crossink 1000x better". Complaints: Polish hyphenation leaves gaps, footnotes missed,
+Wi-Fi passwords forgotten, KOReader sync and BookOrbit fetch failing.
 
 ## Projects worth learning from
 
-- [CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) (9k★). 2.0.0 added
-  SD plugins, Bluetooth page turners, text highlights and clippings, OPDS 2. 2.1.0rc adds
-  immediate anti-aliasing on X4 Pro/Classic, bookmark and session sync, Sync On Sleep,
-  vocabulary history, a UI font picker.
-- [CrossInk](https://github.com/uxjulia/CrossInk) (2k★). Typography and reading stats,
-  stats and position sync between two devices, auto page turn, mark-as-finished.
-- [CPR-vCodex](https://github.com/franssjz/cpr-vcodex) (458★). Stats lab, unified
-  highlights anchored to visible text (survive repagination), multiple dictionaries,
-  stable page numbers.
-- [inx](https://github.com/obijuankenobiii/inx) (485★). Tabbed UI, annotations,
-  favorites and tags, indexed library.
+- [CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) (9k★). 2.0.0: SD
+  plugins, Bluetooth page turners, highlights and clippings, OPDS 2. 2.1.0rc: immediate
+  anti-aliasing on X4 Pro/Classic, bookmark and session sync, Sync On Sleep, vocabulary file.
+- [CrossInk](https://github.com/uxjulia/CrossInk) (2k★). Typography, reading stats synced
+  between two devices, auto page turn.
+- [CPR-vCodex](https://github.com/franssjz/cpr-vcodex) (458★). Stats, highlights anchored to
+  visible text so they survive repagination, multiple dictionaries, stable page numbers.
 - [Papyrix](https://github.com/bigbag/papyrix-reader) (522★). FB2, Liang hyphenation,
-  Knuth-Plass justification, LocalSend, SD recovery.
-- [CrumBLE](https://github.com/imshentastic/CrumBLE) (105★). Collections, Bluetooth
-  remote quick connect, cross-page highlights.
-- [Duet](https://github.com/lauren-alexandra/duet-xteink), [YACP](https://github.com/Sichroteph/YACP),
-  [inkMOD](https://github.com/alpzoloto-sudo/inkmod), [CrossPet](https://github.com/trilwu/crosspet),
-  [paperpaw](https://github.com/hthoene/paperpaw): stats, battery work, FB2 and Russian,
-  flashcards, plugin-only design.
-- [KOReader](https://github.com/koreader/koreader): time-left estimates in the footer,
-  book map, highlight export and Readwise sync, reading statistics, vocabulary builder.
-- Kindle and Kobo stock: "time left in chapter/book", page-flip preview, recent-books swipe
-  ([the-ebook-reader](https://blog.the-ebook-reader.com/2025/03/06/7-things-to-know-before-switching-from-kindle-to-kobo/)).
+  Knuth-Plass justification, LocalSend.
+- [inx](https://github.com/obijuankenobiii/inx) (485★), [CrumBLE](https://github.com/imshentastic/CrumBLE)
+  (105★): favorites, tags, collections, Bluetooth quick connect.
+- CrossNext (X4 Pro fork, r/xteink release post with 147 comments), [Duet](https://github.com/lauren-alexandra/duet-xteink),
+  [YACP](https://github.com/Sichroteph/YACP), [inkMOD](https://github.com/alpzoloto-sudo/inkmod),
+  [CrossPet](https://github.com/trilwu/crosspet): stats, battery work, FB2, study apps.
+- [KOReader](https://github.com/koreader/koreader): footer items `book_time_to_read` and
+  `chapter_time_to_read` (`frontend/apps/reader/modules/readerfooter.lua`), highlight
+  export, statistics, vocabulary builder.
 
 ## Already in lector (do not re-propose)
 
 Search in book, footnote pop-ups, printed page numbers (EPUB 3 page-list) and Go to Page,
-dictionary with long-press and phrase lookup, Anki export, quotes with notes and a
-My Clippings export, bookmarks with All Bookmarks, Return/Forward jump history, KOReader
-sync with BookOrbit and Auto Sync on lock, Nearby sync and transfer, OPDS with Download &
-Read, Calibre wireless, WebDAV, USB Drive, Send Article, Library with Authors and Series
-tabs and next-in-series, cover grid, Mark Read, per-book settings and Reading Themes,
-night mode, light schedule and Candle Fade, tap zone presets, Markdown and TXT readers,
-image viewer with zoom, indented TOC, drop caps and small caps via Embedded Style,
-`settings.json` on the card (backup is a file copy), queued page turns during a refresh
-(`QueuedTurns.h`).
+dictionary with long-press and phrase lookup, fallback search across installed dictionaries,
+Anki export, quotes with notes, `My Clippings.txt`, quote upload to BookOrbit
+(`src/util/QuoteSync.cpp`), Quote of the Day sleep screen, bookmarks with All Bookmarks,
+Return/Forward, KOReader sync with Auto Sync on lock, Nearby sync and transfer, OPDS with
+Download & Read, Calibre wireless, WebDAV, USB Drive, Send Article, Library with search,
+Authors and Series tabs, cover grid, Mark Read, on-device Rename and Move to folder,
+per-book settings and Reading Themes, night mode, light schedule, tap zone presets,
+chapter marks on the progress bar (`StatusBar.h` `chapterMarks`), queued page turns
+(`QueuedTurns.h`), indented TOC, drop caps and small caps, Markdown and TXT readers.
 
 ## Ranked candidates
 
 Size: S = days, M = a week or two, L = more. Rank weighs reader value against cost and risk.
 
-1. **Time left in chapter and book.** A status bar slot: "12 min left in chapter".
-   Source: Kindle, Kobo, KOReader footer. Evidence: standard on every stock reader;
-   upstream [#1416](https://github.com/crosspoint-reader/crosspoint-reader/issues/1416)
-   asks for session time in the reader. Lector: has Pages This Session and Pages to
-   Paragraph, no time estimate. Fit: a rolling pages-per-minute average in RAM, seeded
-   per book from one small value in the progress file; no journal, so it does not bring
-   back the removed stats. Size S. Risk low (estimate is noisy for the first minutes).
-
-2. **Collapsible hierarchical TOC.** Fold sub-chapters, jump to parent.
-   Source: KOReader, Kobo. Evidence: [#1442](https://github.com/crosspoint-reader/crosspoint-reader/issues/1442)
-   (7👍, 6 comments). Lector: indents by level, no folding; long omnibus TOCs are a wall.
-   Fit: level is already parsed (`EpubReaderChapterSelectionActivity.cpp:52`). Size S-M.
-   Risk low.
-
-3. **Switch dictionary from the lookup screen, and per book.**
-   Source: vCodex, inkMOD (multiple dictionaries). Evidence: [#3128](https://github.com/crosspoint-reader/crosspoint-reader/issues/3128)
-   (4👍), [#3647](https://github.com/crosspoint-reader/crosspoint-reader/issues/3647).
-   Lector: one global dictionary in Settings. Fit: path swap, no new RAM. Size S. Risk low.
-   Matters for language learners, who already use the Anki export.
-
-4. **Bluetooth page turner.** Pair a remote, map short and long presses.
+1. **Bluetooth page turner.** Pair a remote, map short and long presses.
    Source: upstream [#3785](https://github.com/crosspoint-reader/crosspoint-reader/pull/3785)
-   (merged 2.0), CrumBLE, CrossPet. Evidence: round-ups name "no Bluetooth" as the main
-   loss versus stock ([pocketink](https://pocketink.io/blog/xteink-firmware-comparison-crosspoint-crossink-microreader-papyrix));
-   CrossPet ships it as a separate build "due to memory constraints". Lector: none.
-   Fit: X4 Pro first (PSRAM); on the C3 the BLE host stack costs tens of KB of internal
-   heap and upstream needed [#2527](https://github.com/crosspoint-reader/crosspoint-reader/pull/2527)
-   for OOM defenses. Port upstream's module (matches the match-CrossPoint rule). Size L.
-   Risk high on C3, medium on S3.
+   (merged for 2.0, 19 comments), CrumBLE, CrossPet, Licorice. Evidence: r/xteink "I cant
+   believe how well my kobo page turner works with the x4 pro" (54 comments); "Page turner
+   clickers and everyone's use case" (18): tendonitis, reading propped up in bed, treadmill;
+   users stay on stock for it. Lector: none. Fit (estimate): X4 Pro first (PSRAM); on the C3
+   the BLE host stack needs tens of KB of internal heap, and upstream added OOM defenses in
+   [#2527](https://github.com/crosspoint-reader/crosspoint-reader/pull/2527). Port
+   upstream's module, per the match-CrossPoint rule. Size L. Risk medium on S3, high on C3.
 
-5. **Lock controls.** A chord or menu row that ignores keys and touch until unlocked.
+2. **Time left and time read.** Status bar slots: minutes left in chapter and book, and
+   time read this sitting and today. Source: KOReader footer, Kindle, Kobo, Licorice stats.
+   Evidence: r/xteink "I would like to see how much time I spent reading in a sitting (last
+   session) or in a day (today)"; upstream [#1416](https://github.com/crosspoint-reader/crosspoint-reader/issues/1416)
+   (3👍). Lector: Pages This Session only. Fit (estimate): a rolling pages-per-minute value
+   in RAM, seeded per book from one value in the progress file; no journal, so the removed
+   stats stay removed. Size S. Risk low (estimate is noisy for the first minutes).
+
+3. **Look up a word inside a definition.** Tap a word in the definition to follow it.
+   Evidence: upstream [#2952](https://github.com/crosspoint-reader/crosspoint-reader/issues/2952)
+   (8👍, closed as completed upstream); r/xteink "Dictionary feature requests" (18 comments):
+   "I get 'of or pertaining to <base word>'. That's not helpful!!!"; "Search within the
+   dictionary" in "What new features would you want" (28 comments). Lector: no word select
+   in `DictionaryDefinitionActivity`. Fit (estimate): reuse `DictionaryWordSelectActivity`
+   over the definition page. Size S-M. Risk low.
+
+4. **Lock controls.** Keys and touch ignored until a chord or a hold unlocks.
    Source: upstream PRs [#4389](https://github.com/crosspoint-reader/crosspoint-reader/pull/4389),
-   [#2789](https://github.com/crosspoint-reader/crosspoint-reader/pull/2789). Evidence:
-   [#3459](https://github.com/crosspoint-reader/crosspoint-reader/issues/3459) pocket lock (4👍),
-   [#1933](https://github.com/crosspoint-reader/crosspoint-reader/issues/1933) (4👍),
-   discussion [#4346](https://github.com/crosspoint-reader/crosspoint-reader/discussions/4346).
-   Lector: none. Fit: one flag in `MappedInputManager::update()`, touch suppressed. Size S.
-   Risk low (needs a clear way out, or users think it froze).
+   [#2789](https://github.com/crosspoint-reader/crosspoint-reader/pull/2789); Licorice lock
+   screen. Evidence: [#3459](https://github.com/crosspoint-reader/crosspoint-reader/issues/3459)
+   (4👍), [#1933](https://github.com/crosspoint-reader/crosspoint-reader/issues/1933) (2👍,
+   PIN); r/xteink "A basic lockscreen... I really hate when a curious person loses my page."
+   Lector: none. Fit (estimate): one flag checked in `MappedInputManager::update()`. Size S.
+   Risk low (needs an obvious way out, or it looks frozen).
 
-6. **Annotation and bookmark sync with BookOrbit/KOReader.** Push quotes, notes and
-   bookmarks, not only position. Source: upstream 2.1.0rc (bookmark and session sync),
-   KOReader plus Readwise. Evidence: [#2612](https://github.com/crosspoint-reader/crosspoint-reader/issues/2612)
-   (5👍, 11 comments). Lector: quotes, notes and clippings exist; sync carries position
-   only; the BookOrbit annotations endpoint is an open question already. Size M. Risk
-   medium (xpath anchoring; lector already pins KOReader xpaths in tests).
+5. **Collapsible hierarchical TOC.** Fold sub-chapters, jump to the parent.
+   Evidence: [#1442](https://github.com/crosspoint-reader/crosspoint-reader/issues/1442)
+   (7👍, 6 comments). Lector: indents by level, no folding
+   (`EpubReaderChapterSelectionActivity.cpp:52`). Size S-M. Risk low.
 
-7. **Stable page numbers for books without a page-list.** Synthetic pages (for example
-   one page per 1,024 characters, as Adobe and KOReader reference pages do) that do not
-   move with font size. Source: vCodex "Stable Page Numbers", Duet x-locations.
-   Evidence: [#1833](https://github.com/crosspoint-reader/crosspoint-reader/issues/1833) (6👍)
-   asks for book page numbers. Lector: printed pages only for EPUB 3 with a page-list;
-   otherwise chapter pages. Fit: character offsets are known at layout; store per
-   paragraph in section.bin (version bump). Size M. Risk low-medium.
+6. **Stable page numbers for books without a page-list.** Synthetic pages (for example one
+   per 1,024 characters, as Adobe and KOReader reference pages do) that do not move with
+   font size. Source: vCodex "Stable Page Numbers". Evidence:
+   [#1833](https://github.com/crosspoint-reader/crosspoint-reader/issues/1833) (6👍);
+   r/xteink "Feature Request: Page Number" (13 comments). Lector: printed pages only for
+   EPUB 3 books with a page-list. Fit (estimate): character offsets per paragraph in
+   section.bin (version bump). Size M. Risk low-medium.
 
-8. **Knuth-Plass line breaking.** Whole-paragraph justification, fewer rivers and loose
-   lines. Source: upstream [#4522](https://github.com/crosspoint-reader/crosspoint-reader/pull/4522)
-   (open, 9 comments), Papyrix ships it. Evidence: typography-focused forks are the most
-   starred. Lector: greedy breaking plus "distribute every justification pixel" (v57).
-   Fit: DP per paragraph at layout time only, cached in section.bin; measure C3 chapter
-   build time. Size M. Risk medium (layout regressions; section version bump). Pairs with
-   item 17: without hyphenation it gains less.
+7. **Knuth-Plass line breaking.** Whole-paragraph justification, fewer loose lines.
+   Source: upstream [#4522](https://github.com/crosspoint-reader/crosspoint-reader/pull/4522)
+   (open, 9 comments), Papyrix. Evidence: Licorice switchers praise its justified spacing.
+   Lector: greedy breaking that distributes every justification pixel (section v57). Fit
+   (estimate): DP per paragraph at layout time only, cached; measure C3 chapter build time.
+   Size M. Risk medium (layout regressions, section version bump). Gains more with item 17.
 
-9. **Chapter ticks on the book progress bar.** Source: KOReader, Kindle. Evidence:
-    discussion [#3861](https://github.com/crosspoint-reader/crosspoint-reader/discussions/3861).
-    Lector: Book Bar and Chapter Bar, no ticks. Fit: TOC percentages already computed for
-    the chapter list. Size S. Risk low.
+8. **Collections.** User shelves and favorites. Source: CrumBLE, inx, upstream
+   [#4448](https://github.com/crosspoint-reader/crosspoint-reader/pull/4448). Evidence:
+   r/xteink "Library Management is my biggest complaint... being able to create collections
+   (or shelves)". Lector: Library with search, Authors, Series and filters; no user lists.
+   Fit (estimate): one small JSON of paths beside `LibraryIndex`. Size M. Risk low.
 
-10. **Folder upload in File Transfer.** Evidence: [#1382](https://github.com/crosspoint-reader/crosspoint-reader/issues/1382)
-    (5👍). Lector: `FontsPage.html` already uses a directory picker; reuse it on the files
-    page. Size S. Risk low (path validation with `FsHelpers::isSafePathComponent`).
+9. **Bookmark sync and two-way annotations.** Bookmarks to BookOrbit, and quotes made on
+   another device brought back. Source: upstream 2.1.0rc bookmark sync. Evidence:
+   [#2612](https://github.com/crosspoint-reader/crosspoint-reader/issues/2612) (5👍, 11
+   comments); r/xteink "sync all of the clippings from all books into a spreadsheet".
+   Lector: quotes upload only (`QuoteSync.cpp`, `/plugin/annotations`). Size M. Risk medium.
 
-11. **Edge and corner touch actions.** Bind corners or edge swipes to actions (bookmark,
-    night mode, menu). Source: upstream [#4560](https://github.com/crosspoint-reader/crosspoint-reader/pull/4560)
+10. **Pick the dictionary per book or from the lookup screen.** Evidence:
+    [#3128](https://github.com/crosspoint-reader/crosspoint-reader/issues/3128) (4👍),
+    [#3647](https://github.com/crosspoint-reader/crosspoint-reader/issues/3647) (2👍).
+    Lector: one primary plus fallback search across folders. Size S. Risk low. Lower value
+    now that fallback exists.
+
+11. **Folder upload in File Transfer.** Evidence: [#1382](https://github.com/crosspoint-reader/crosspoint-reader/issues/1382)
+    (5👍). Lector: `FontsPage.html:127` already uses a directory input; the files page does
+    not. Size S. Risk low (validate names with `FsHelpers::isSafePathComponent`).
+
+12. **Edge and corner touch actions.** Source: upstream [#4560](https://github.com/crosspoint-reader/crosspoint-reader/pull/4560)
     (21 comments), discussions [#4222](https://github.com/crosspoint-reader/crosspoint-reader/discussions/4222),
     [#4402](https://github.com/crosspoint-reader/crosspoint-reader/discussions/4402).
-    Lector: tap zone presets. Size S-M. Risk medium (gesture conflicts with the Home and
-    light-panel swipes).
+    Lector: tap zone layouts and edge swipes for menu, Home, light. Size S-M. Risk medium
+    (conflicts with existing edge gestures).
 
-12. **Collections or favorites shelf.** Source: CrumBLE collections, inx favorites and
-    tags, upstream [#4448](https://github.com/crosspoint-reader/crosspoint-reader/pull/4448).
-    Lector: Library with Authors, Series, filters, Mark Read; no user lists. Fit: one
-    small JSON of paths; `LibraryIndex` exists. Size M. Risk low.
+13. **Night mode on a schedule.** Source: discussion [#4242](https://github.com/crosspoint-reader/crosspoint-reader/discussions/4242)
+    (2 votes). Lector: the frontlight has a schedule; night mode is manual. Size S. Risk low.
 
-13. **Night mode on a schedule.** Source: discussion [#4242](https://github.com/crosspoint-reader/crosspoint-reader/discussions/4242).
-    Lector: Light Schedule and clock-following warmth exist; night mode is manual. Fit:
-    reuse the light schedule times. Size S. Risk low. Needs a clock chip (X3, X4 Pro).
+14. **WPA2-Enterprise (eduroam).** Discussion [#4617](https://github.com/crosspoint-reader/crosspoint-reader/discussions/4617)
+    (4 votes). Lector: no enterprise Wi-Fi code in `src/`. Size M. Risk medium; S3 first.
 
-14. **WPA2-Enterprise (eduroam) Wi-Fi.** Evidence: discussion [#4617](https://github.com/crosspoint-reader/crosspoint-reader/discussions/4617)
-    (4 votes, newest Ideas leader). Lector: no WPA2-Enterprise code found in `src/`. Fit: ESP-IDF has the
-    supplicant; S3 first. Size M. Risk medium (TLS certs, RAM on C3).
+15. **LocalSend receiver.** Upstream [#4378](https://github.com/crosspoint-reader/crosspoint-reader/pull/4378)
+    (29 comments), Papyrix. Lector already has web, Calibre, Nearby and Send Article. Fit
+    (estimate): LocalSend v2 wants an HTTPS server; heavy on C3. Size M. Risk medium-high.
 
-15. **LocalSend receiver.** Send from a phone's LocalSend app with no browser.
-    Source: upstream [#4378](https://github.com/crosspoint-reader/crosspoint-reader/pull/4378)
-    (29 comments), Papyrix. Lector: web transfer, Calibre, Nearby, Send Article. Fit:
-    LocalSend v2 wants an HTTPS server with a self-signed cert; heavy on C3. Size M.
-    Risk medium-high. Value overlaps what lector has.
-
-16. **FB2 books.** Evidence: [#592](https://github.com/crosspoint-reader/crosspoint-reader/issues/592)
-    (8👍); inkMOD and Papyrix exist for it. Lector: none; UI is English only, so the main
-    FB2 audience (Russian speakers) is not lector's audience. Size M-L (convert to the EPUB
-    pipeline, as upstream did for TXT/Markdown). Risk medium.
+16. **FB2 books.** [#592](https://github.com/crosspoint-reader/crosspoint-reader/issues/592)
+    (8👍), inkMOD, Papyrix. Lector's UI is English only, so the main FB2 audience is not its
+    audience. Size M-L. Risk medium.
 
 ## Removed on purpose, demand still visible
 
-Lector cut these deliberately. Listed so the decision is made with the evidence, not to
-argue for them.
+Lector cut these deliberately. Listed so the decision is made with the evidence.
 
-17. **Hyphenation** (removed in dd69fc2a76: 351,458 B of pattern tries). Demand: upstream
+17. **Hyphenation** (dd69fc2a76 removed 351,458 B of pattern tries). Demand: upstream
     hyphenation manager [#3706](https://github.com/crosspoint-reader/crosspoint-reader/pull/3706)
-    (24 comments), Greek and Turkish PRs, Papyrix, Duet (ten languages), CrossPet. A path
-    that costs no flash already exists: branch commits 4d6aa4ca01 and fe4d212bbd load
-    packs from the SD card (not on main). Value is highest with justified text and narrow
-    X4 lines. Size M. Risk medium (section version bump, dictionary lookups across
-    hyphen breaks, upstream [#3443](https://github.com/crosspoint-reader/crosspoint-reader/issues/3443)).
+    (24 comments), Papyrix, Duet, CrossPet; Licorice added it and switchers cite "with
+    hyphenation enabled, the reading experience is excellent". Branch commits 4d6aa4ca01 and
+    fe4d212bbd (not on main) load packs from the SD card, which costs no flash. Strongest
+    case for a reversal. Size M. Risk medium (section bump, lookups across hyphen breaks,
+    upstream [#3443](https://github.com/crosspoint-reader/crosspoint-reader/issues/3443)).
 
-18. **Text anti-aliasing on X4 Pro** (removed in c93ec51483: the grey pass was 467 ms of
-    a 1,215 ms turn). Upstream 2.1.0rc says X4 Pro and X4 Classic now get "immediate AA"
-    with "no second pass to wait for". Worth measuring that change on the UC8279 before
-    deciding. Size M. Risk medium (speed is the reason it went).
+18. **Text anti-aliasing on X4 Pro** (c93ec51483: the grey pass was 467 ms of a 1,215 ms
+    turn). Upstream 2.1.0rc claims "immediate AA" on X4 Pro and Classic with no second pass.
+    Measure that on the UC8279 before deciding. Size M. Risk medium.
 
-19. **Reading statistics** (removed twice: 388c58bbce, then the journal in b61a14ae96).
-    Demand: [#1600](https://github.com/crosspoint-reader/crosspoint-reader/issues/1600)
-    (11👍), and vCodex, Duet, CrossInk and CrossPet are built around stats. Item 1 gives
-    the most-used part (time left) without a journal. Keep the rest out.
+19. **Reading statistics** (removed in 388c58bbce, journal in b61a14ae96). Demand:
+    [#1600](https://github.com/crosspoint-reader/crosspoint-reader/issues/1600) (11👍), the
+    stats-centred forks, and Licorice's daily and weekly stats. Item 2 covers the most-asked
+    part without a journal.
 
-20. **Auto page turn** (removed in f77be1e005). Upstream [#1219](https://github.com/crosspoint-reader/crosspoint-reader/pull/1219),
-    CrossInk (5-120 s), CrossPet, inx keep it. Low reader value; Size S if wanted back.
+20. **Auto page turn** (f77be1e005). Upstream [#1219](https://github.com/crosspoint-reader/crosspoint-reader/pull/1219),
+    CrossInk, CrossPet, inx. Few asks on Reddit (9 posts mention it). Size S if wanted.
 
 ## Checked and dropped
 
-- Charge limit at 80% ([#2537](https://github.com/crosspoint-reader/crosspoint-reader/issues/2537), 6👍):
-  depends on whether the charger is controllable; check the X4 Pro charger and the
-  GPIO21 STAT question first. Not a feature until the hardware says yes.
-- Plugins (upstream 2.0): a platform, not a reading feature; RAM and scope cost.
-- Vertical writing (tategaki, [#3475](https://github.com/crosspoint-reader/crosspoint-reader/issues/3475)): large, niche.
+- Charge limit at 80% ([#2537](https://github.com/crosspoint-reader/crosspoint-reader/issues/2537),
+  6👍): depends on a controllable charger; settle the GPIO21 STAT question first.
+- Plugins, games, flashcard and study apps, pets, weather screens, Wikipedia and Reddit
+  apps: scope, not reading.
+- Vertical writing ([#3475](https://github.com/crosspoint-reader/crosspoint-reader/issues/3475)),
+  MOBI, Adobe DRM: large or blocked by licensing.
 - Text-to-speech: no audio hardware.
-- Games, flashcard apps, Pomodoro, pets, weather or QR wallet screens, Wikipedia and
-  Reddit apps, PalmOS: gimmicks for a dedicated reader.
-- Sync on sleep ([#2816](https://github.com/crosspoint-reader/crosspoint-reader/issues/2816),
-  9👍), long-press lookup ([#3778](https://github.com/crosspoint-reader/crosspoint-reader/issues/3778)),
-  search in book ([#1984](https://github.com/crosspoint-reader/crosspoint-reader/issues/1984)),
-  per-book Embedded Style ([#786](https://github.com/crosspoint-reader/crosspoint-reader/issues/786)):
-  lector already has them.
