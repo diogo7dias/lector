@@ -1,7 +1,8 @@
 import { test, expect } from 'e2e';
 
 // Open a Markdown file from /read on X4 Pro (touch), verify rendered heading + body and page
-// turn, open the Book Menu popup, enter Text Settings, and verify Back returns to the page.
+// turn, open the Book Menu popup, enter Text Settings, verify Back returns to the page, and flip
+// the alignment from the light panel tile.
 // Named zzz- to run last on the board, leaving Home clean afterwards.
 test('opens a Markdown file by touch, turns a page, enters Text Settings, and returns via Back', async ({
   app,
@@ -13,7 +14,23 @@ test('opens a Markdown file by touch, turns a page, enters Text Settings, and re
   const frames = screen.getByTestId('frames');
   await expect(activity).not.toHaveText('', { timeout: 120_000 });
   if ((await activity.textContent()) !== 'Home') {
-    await screen.getByRole('button', { name: 'Home' }).click();
+    // The light panel's Left / Justify tile flips the book's alignment. Rows keep their ink when
+  // the words move sideways, so watch the right margin: justified lines reach it, left ones do not.
+  const rightEdge = async () => (await (await fetch(`${app.baseUrl}/ink/400/90/60/110`)).json()).ink as number;
+  const toggleAlignment = async () => {
+    expect((await fetch(`${app.baseUrl}/swipe/240/5/240/400`, { method: 'POST' })).ok).toBe(true);
+    await expect(busy).toHaveText('no', { timeout: 30_000 });
+    await tapOnce(126, 406); // Left / Justify
+    await expect(activity).toHaveText('MarkdownReader');
+  };
+  const edgeBefore = await rightEdge();
+  await toggleAlignment();
+  await expect.poll(rightEdge, { message: 'alignment tile relaid the page', timeout: 30_000 }).not.toEqual(edgeBefore);
+  await toggleAlignment();
+  await expect.poll(body, { message: 'second tap restores the alignment', timeout: 30_000 }).toEqual(page1);
+  expect(await rightEdge()).toEqual(edgeBefore);
+
+  await screen.getByRole('button', { name: 'Home' }).click();
     await expect(activity).toHaveText('Home', { timeout: 30_000 });
   }
 
