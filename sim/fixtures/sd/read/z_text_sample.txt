@@ -1,0 +1,2 @@
+A plain text book has no markup, so every line of the file is a line of its own on the page.
+This second line is its own paragraph too, and the reader lays both out on a grid of rows.

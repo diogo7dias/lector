@@ -1265,7 +1265,8 @@ brightness and warmth pair. On the X4 Pro (warm/cold LEDs with clock):
 
 In a book the quick panel also has **Night mode**, **Calm Mode**, **Left / Justify** (which flips
 the book's paragraph alignment between Left and Justify, for that book alone), and **Paragraph
-Spacing**, which turns the extra space between an EPUB's paragraphs on or off for that book.
+Spacing**, which turns the extra space between paragraphs on or off for that book (EPUB and
+Markdown; a plain-text book has no paragraph gap, so the button is left out there).
 **Calm Mode** (off by default; also bindable to a button in **Settings > Controls > Buttons**)
 hides the status bar, the hidden-bar progress bar, the low-battery notice (until the critical 5%
 floor) and the centre-tap reader menu; a bottom-edge swipe up and **Confirm** still open the menu.
