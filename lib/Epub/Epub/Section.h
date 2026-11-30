@@ -39,6 +39,10 @@ class Section {
   std::string filePath;
   HalFile file;
   bool openAnchorMap(HalFile& anchorFile, uint16_t& count) const;
+  // Open filePath at the paragraph LUT's first entry; count is never 0 on success.
+  bool openParagraphLut(HalFile& f, uint32_t& lutOffset, uint16_t& count) const;
+  // Open filePath, check its version and read the page count.
+  bool openVisibleLut(HalFile& f, uint16_t& count, bool& partial) const;
 
   void writeSectionFileHeader(const ReaderRenderSpec& spec);
   uint32_t onPageComplete(std::unique_ptr<Page> page);
