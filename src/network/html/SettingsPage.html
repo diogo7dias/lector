@@ -5,16 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Settings - CrossPoint Reader</title>
   <style>
-    /* Monochrome UI. These pages mirror the e-reader's own screen: black on
-       white, square edges, no hues. State is carried by weight, borders and
-       fills instead of colour. */
+    /*#include base.css*/
     :root {
-      --ink: #000;
-      --paper: #fff;
-      --muted: #555;
-      --faint: #949494;
-      /* Native controls (checkboxes, radios) paint black instead of blue. */
-      accent-color: #000;
       /* Compatibility aliases: some inline styles are injected from the
          scripts below and still name the old variables. */
       --font-color: var(--ink);
@@ -23,29 +15,6 @@
       --label-color: var(--muted);
       --border-color: var(--ink);
       --accent-color: var(--ink);
-      color-scheme: light;
-    }
-    * {
-      box-sizing: border-box;
-    }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-        Oxygen, Ubuntu, sans-serif;
-      max-width: 800px;
-      margin: 0 auto;
-      padding: 20px;
-      background: var(--paper);
-      color: var(--ink);
-      line-height: 1.4;
-    }
-    h1 {
-      margin: 0 0 15px;
-      padding: 12px 16px;
-      background: var(--ink);
-      color: var(--paper);
-      font-size: 1.3em;
-      text-align: center;
-      letter-spacing: 0.05em;
     }
     h2 {
       margin: 0 0 12px;
@@ -54,30 +23,6 @@
       text-transform: uppercase;
       letter-spacing: 0.05em;
       border-bottom: 2px solid var(--ink);
-    }
-    .card {
-      background: var(--paper);
-      border: 2px solid var(--ink);
-      padding: 20px;
-      margin: 15px 0;
-    }
-    .nav-links {
-      margin: 15px 0;
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .nav-links a {
-      padding: 9px 16px;
-      background: var(--paper);
-      border: 2px solid var(--ink);
-      color: var(--ink);
-      text-decoration: none;
-      font-weight: 600;
-    }
-    .nav-links a.active {
-      background: var(--ink);
-      color: var(--paper);
     }
     .setting-row {
       display: flex;
@@ -270,22 +215,8 @@
     .save-btn {
       filter: grayscale(1);
     }
+    /*#include mobile.css*/
     @media (max-width: 600px) {
-      body {
-        padding: 10px;
-        font-size: 14px;
-      }
-      .card {
-        padding: 12px;
-        margin: 10px 0;
-      }
-      h1 {
-        font-size: 1.15em;
-      }
-      .nav-links a {
-        padding: 8px 12px;
-        font-size: 0.9em;
-      }
       .setting-row {
         flex-wrap: wrap;
         gap: 6px;

@@ -1,0 +1,17 @@
+@media (max-width: 600px) {
+  body {
+    padding: 10px;
+    font-size: 14px;
+  }
+  .card {
+    padding: 12px;
+    margin: 10px 0;
+  }
+  h1 {
+    font-size: 1.15em;
+  }
+  .nav-links a {
+    padding: 8px 12px;
+    font-size: 0.9em;
+  }
+}
