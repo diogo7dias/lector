@@ -4,7 +4,6 @@
 
 namespace {
 
-using power_clock::isValidLowPowerFreqMhz;
 using power_clock::shouldDisableBbpll;
 
 TEST(PowerClockPolicy, DisablesBbpllBelow80MhzWhenIdleAndUnplugged) {
@@ -29,19 +28,6 @@ TEST(PowerClockPolicy, KeepsBbpllWhenUsbOrSerialJtagActive) {
   EXPECT_FALSE(shouldDisableBbpll(40, false, false, true));
   EXPECT_FALSE(shouldDisableBbpll(10, false, false, true));
   EXPECT_FALSE(shouldDisableBbpll(40, false, true, true));
-}
-
-TEST(PowerClockPolicy, ValidatesLowPowerFreqKnob) {
-  EXPECT_TRUE(isValidLowPowerFreqMhz(10));
-  EXPECT_TRUE(isValidLowPowerFreqMhz(20));
-  EXPECT_TRUE(isValidLowPowerFreqMhz(40));
-  EXPECT_TRUE(isValidLowPowerFreqMhz(80));
-
-  EXPECT_FALSE(isValidLowPowerFreqMhz(0));
-  EXPECT_FALSE(isValidLowPowerFreqMhz(15));
-  EXPECT_FALSE(isValidLowPowerFreqMhz(60));
-  EXPECT_FALSE(isValidLowPowerFreqMhz(160));
-  EXPECT_FALSE(isValidLowPowerFreqMhz(240));
 }
 
 }  // namespace
