@@ -129,7 +129,7 @@ jobs:
             echo "missing $X4PRO_DIR/firmware.bin; the X4 Pro would have no release image" >&2
             exit 1
           fi
-          # X4 Classic: the SD card / OTA image only. The browser flasher does not list it yet.
+          # X4 Classic: its own image; the flasher site serves it from manifest-x4c-*.json.
           X4C_DIR=.pio/build/x4c
           test -f "$X4C_DIR/firmware.bin" || { echo "missing $X4C_DIR/firmware.bin" >&2; exit 1; }
           cp "$X4C_DIR/firmware.bin" "$BUILD_DIR/firmware-x4c.bin"
@@ -150,7 +150,7 @@ jobs:
             printf '\n---\n\n' >> "$NOTES_FILE"
           fi
           cat >> "$NOTES_FILE" <<'EOF'
-          **Easiest install:** use the [browser flasher](https://diogo7dias.github.io/lector-web/#flash) (Chrome/Edge, USB cable). Pick **X3 / X4** or **X4 Pro** first.
+          **Easiest install:** use the [browser flasher](https://diogo7dias.github.io/lector-web/#flash) (Chrome/Edge, USB cable). Pick **X3 / X4**, **X4 Pro** or **X4 Classic** first.
 
           **Update from the SD card:** download `firmware.bin` (X3/X4), `firmware-x4pro.bin` (X4 Pro) or `firmware-x4c.bin` (X4 Classic, untested on a real device), copy it to the SD card, then on the device open Settings and choose SD Card Firmware Update.
 
