@@ -1705,7 +1705,7 @@
     <button class="modal-close" onclick="closeArticleModal()">&times;</button>
     <h3>📰 Send Article</h3>
     <div class="folder-form">
-      <p class="file-info">Paste text, Markdown, or HTML. Builds an EPUB3 in your browser and uploads it to <strong>/articles/</strong>.</p>
+      <p class="file-info">Paste text, Markdown, or HTML. Markdown is saved as a .md file; text and HTML become an EPUB3 built in your browser. Uploads to <strong>/articles/</strong>.</p>
       <input type="text" id="articleTitle" class="folder-input" placeholder="Article title" oninput="updateArticleSendBtn()">
       <input type="text" id="articleAuthor" class="folder-input" placeholder="Author or site (optional)" style="margin-top:8px;">
       <select id="articleFormat" class="folder-input" style="margin-top:8px;">
@@ -4849,76 +4849,15 @@ function retryAllFailedUploads() {
     return 'text';
   }
 
-  function renderInlineMarkdown(text) {
-    let out = escapeXml(text);
-    out = out.replace(/`([^`]+)`/g, '<code>$1</code>');
-    out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2">$1</a>');
-    out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-    out = out.replace(/__([^_]+)__/g, '<strong>$1</strong>');
-    out = out.replace(/\*([^*]+)\*/g, '<em>$1</em>');
-    out = out.replace(/(^|[\s(])_([^_]+)_([\s).,!?;:]|$)/g, '$1<em>$2</em>$3');
-    return out;
+  // Markdown goes up as a .md file: the firmware has its own Markdown reader.
+  function articleMarkdown(opts) {
+    const title = (opts.title || '').trim() || 'Untitled Article';
+    const author = (opts.author || '').trim();
+    return '# ' + title + '\n\n' + (author ? '*' + author + '*\n\n' : '') + (opts.body || '') + '\n';
   }
 
-  function markdownToXhtml(raw) {
-    const lines = raw.replace(/\r\n?/g, '\n').split('\n');
-    const out = [];
-    let i = 0;
-    while (i < lines.length) {
-      const line = lines[i];
-      if (!line.trim()) { i++; continue; }
-      if (/^```/.test(line.trim())) {
-        const code = [];
-        i++;
-        while (i < lines.length && !/^```/.test(lines[i].trim())) { code.push(lines[i++]); }
-        if (i < lines.length) i++;
-        out.push('<pre><code>' + escapeXml(code.join('\n')) + '</code></pre>');
-        continue;
-      }
-      const h = line.match(/^(#{1,6})\s+(.+?)\s*#*$/);
-      if (h) {
-        const lvl = h[1].length;
-        out.push('<h' + lvl + '>' + renderInlineMarkdown(h[2]) + '</h' + lvl + '>');
-        i++;
-        continue;
-      }
-      if (/^(\*{3,}|-{3,}|_{3,})\s*$/.test(line.trim())) {
-        out.push('<hr/>');
-        i++;
-        continue;
-      }
-      if (/^\s*>\s?/.test(line)) {
-        const q = [];
-        while (i < lines.length && /^\s*>\s?/.test(lines[i])) {
-          q.push(renderInlineMarkdown(lines[i++].replace(/^\s*>\s?/, '')));
-        }
-        out.push('<blockquote><p>' + q.join('<br/>') + '</p></blockquote>');
-        continue;
-      }
-      if (/^\s*[-*+]\s+/.test(line)) {
-        const items = [];
-        while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) {
-          items.push('<li>' + renderInlineMarkdown(lines[i++].replace(/^\s*[-*+]\s+/, '')) + '</li>');
-        }
-        out.push('<ul>' + items.join('') + '</ul>');
-        continue;
-      }
-      if (/^\s*\d+\.\s+/.test(line)) {
-        const items = [];
-        while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
-          items.push('<li>' + renderInlineMarkdown(lines[i++].replace(/^\s*\d+\.\s+/, '')) + '</li>');
-        }
-        out.push('<ol>' + items.join('') + '</ol>');
-        continue;
-      }
-      const para = [];
-      while (i < lines.length && lines[i].trim() &&
-             !/^(#{1,6}\s|```|\s*>\s?|\s*[-*+]\s+|\s*\d+\.\s+|(\*{3,}|-{3,}|_{3,})\s*$)/.test(lines[i])) {
-        para.push(renderInlineMarkdown(lines[i++].trim()));
-      }
-      if (para.length) out.push('<p>' + para.join(' ') + '</p>');
-    }
-    return out.join('\n');
+  function articleMode(body, format) {
+    return (!format || format === 'auto') ? detectArticleFormat(body) : format;
   }
 
   function plainTextToXhtml(raw) {
@@ -4960,20 +4899,17 @@ function retryAllFailedUploads() {
   }
 
   function articleBodyToXhtml(body, format) {
-    const mode = (!format || format === 'auto') ? detectArticleFormat(body) : format;
-    if (mode === 'html') return sanitizeHtmlToXhtml(body);
-    if (mode === 'markdown') return markdownToXhtml(body);
-    return plainTextToXhtml(body);
+    return articleMode(body, format) === 'html' ? sanitizeHtmlToXhtml(body) : plainTextToXhtml(body);
   }
 
-  function sanitizeArticleFilename(title) {
+  function sanitizeArticleFilename(title, ext = '.epub') {
     const base = String(title || 'article')
       .replace(/[\/\\:*?"<>|]+/g, ' ')
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, 80)
       .replace(/\.+$/, '') || 'article';
-    return base + '.epub';
+    return base + ext;
   }
 
   async function buildArticleEpub(opts, outputType) {
@@ -5073,7 +5009,7 @@ function retryAllFailedUploads() {
 
   async function uploadArticleBlob(blob, filename) {
     const fd = new FormData();
-    fd.append('file', new File([blob], filename, { type: 'application/epub+zip' }));
+    fd.append('file', new File([blob], filename, { type: blob.type }));
     return await fetch('/upload?path=' + encodeURIComponent('/articles'), { method: 'POST', body: fd });
   }
 
@@ -5089,23 +5025,22 @@ function retryAllFailedUploads() {
 
     const title = titleEl.value.trim() || 'Untitled Article';
     btn.disabled = true;
-    status.textContent = 'Building EPUB3...';
+    const opts = { title: title, author: authorEl.value.trim(), format: formatEl.value, body: body };
+    const isMarkdown = articleMode(body, formatEl.value) === 'markdown';
+    status.textContent = isMarkdown ? 'Saving Markdown...' : 'Building EPUB3...';
     try {
-      const blob = await buildArticleEpub({
-        title: title,
-        author: authorEl.value.trim(),
-        format: formatEl.value,
-        body: body
-      }, 'blob');
+      const blob = isMarkdown
+        ? new Blob([articleMarkdown(opts)], { type: 'text/markdown' })
+        : await buildArticleEpub(opts, 'blob');
       status.textContent = 'Uploading to /articles/...';
       await ensureArticlesFolder();
-      let filename = sanitizeArticleFilename(title);
+      let filename = sanitizeArticleFilename(title, isMarkdown ? '.md' : '.epub');
       let resp = await uploadArticleBlob(blob, filename);
       if (!resp.ok) {
         const text = await resp.text();
         if (resp.status === 400 && /already exists/i.test(text)) {
           const stamp = new Date().toISOString().slice(11, 19).replace(/:/g, '');
-          filename = filename.replace(/\.epub$/i, '-' + stamp + '.epub');
+          filename = filename.replace(/(\.\w+)$/, '-' + stamp + '$1');
           resp = await uploadArticleBlob(blob, filename);
           if (!resp.ok) throw new Error(await resp.text() || 'Upload failed');
         } else {
