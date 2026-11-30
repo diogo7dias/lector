@@ -11,7 +11,6 @@
 #include <algorithm>
 #include <limits>
 
-#include "BookReaderPrefs.h"
 #include "CrossPointState.h"
 #include "MappedInputManager.h"
 #include "ReaderMargins.h"
@@ -42,13 +41,6 @@ void onMarkdownBuildProgress(void* const raw, const uint32_t bytesRead, const ui
   GUI.fillPopupProgress(*ctx->renderer, ctx->popupRect, pct);
 }
 }  // namespace
-
-void MarkdownReaderActivity::loadReaderPrefs() {
-  const BookReaderPrefs book = loadBookReaderPrefs(txt_->getCachePath(), ReaderPrefs::fromGlobal());
-  prefs_ = book.prefs;
-  prefsCustom_ = book.custom;
-  if (book.migrated) book_reader_prefs::writeOverride("MDR", txt_->getCachePath(), prefs_);
-}
 
 void MarkdownReaderActivity::onEnter() {
   Activity::onEnter();
