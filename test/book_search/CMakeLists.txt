@@ -44,7 +44,6 @@ target_include_directories(BookSearchParserParityTest BEFORE PRIVATE
   ${FUZZ_CHAPTER}/stubs
   ${REPO_ROOT}/test/fuzz/common
   ${REPO_ROOT}/test/css_parser/stubs
-  ${REPO_ROOT}/test/fs_helpers/stubs
   ${REPO_ROOT}/src
   ${REPO_ROOT}/lib/Epub
   ${REPO_ROOT}/lib/Epub/Epub

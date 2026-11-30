@@ -33,7 +33,6 @@ add_executable(ContentOpfSeriesTest
 target_include_directories(ContentOpfSeriesTest BEFORE PRIVATE
   ${REPO_ROOT}/test/fuzz/metadata/stubs
   ${REPO_ROOT}/test/fuzz/common
-  ${REPO_ROOT}/test/fs_helpers/stubs
   ${REPO_ROOT}/lib/Epub
   ${REPO_ROOT}/lib/Epub/Epub
   ${REPO_ROOT}/lib/FsHelpers

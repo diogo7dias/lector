@@ -9,7 +9,6 @@ lector_add_fuzzer(opds
 )
 
 target_include_directories(fuzz_opds PRIVATE
-  ${REPO_ROOT}/test/opds_parser/stubs
   ${REPO_ROOT}/lib/OpdsParser
   ${REPO_ROOT}/lib/XmlParserUtils
   ${REPO_ROOT}/lib/expat

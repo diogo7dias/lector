@@ -12,7 +12,6 @@ add_executable(LibraryIndexTest
 
 target_include_directories(LibraryIndexTest PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/stubs
-  ${CMAKE_CURRENT_SOURCE_DIR}/../fs_helpers/stubs
   ${REPO_ROOT}/lib/FsHelpers
   ${REPO_ROOT}/lib/LibraryIndex
   ${REPO_ROOT}/lib/Utf8
