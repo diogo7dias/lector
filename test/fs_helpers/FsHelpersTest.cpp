@@ -150,3 +150,11 @@ TEST(FsHelpersTest, LibrarySkippedRootFoldersAreCaseInsensitiveAndExact) {
     EXPECT_FALSE(FsHelpers::isLibrarySkippedRootFolder(name)) << name;
   }
 }
+
+TEST(FsHelpersTest, DecodeUriEscapesKeepsIncompleteEscapes) {
+  EXPECT_EQ(FsHelpers::decodeUriEscapes("a%20b%2fC%2F"), "a b/C/");
+  EXPECT_EQ(FsHelpers::decodeUriEscapes("%"), "%");
+  EXPECT_EQ(FsHelpers::decodeUriEscapes("%4"), "%4");
+  EXPECT_EQ(FsHelpers::decodeUriEscapes("%zz%4g"), "%zz%4g");
+  EXPECT_EQ(FsHelpers::decodeUriEscapes("C++%41"), "C++A");
+}

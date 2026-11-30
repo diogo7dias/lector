@@ -1,5 +1,7 @@
 #pragma once
 
+#include <AsciiText.h>
+
 #include <algorithm>
 #include <cctype>
 #include <string>
@@ -18,33 +20,6 @@ namespace fetch_url {
 inline constexpr const char* DEFAULT_FILENAME = "download";
 
 namespace detail {
-
-inline int hexValue(const char c) {
-  if (c >= '0' && c <= '9') return c - '0';
-  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
-  return -1;
-}
-
-// Percent-decoding only. '+' is left alone: it is a form-encoding convention,
-// not a URL path one, and a book called "C++.epub" should keep its name.
-inline std::string percentDecode(const std::string_view text) {
-  std::string out;
-  out.reserve(text.size());
-  for (size_t i = 0; i < text.size(); i++) {
-    if (text[i] == '%' && i + 2 < text.size()) {
-      const int hi = hexValue(text[i + 1]);
-      const int lo = hexValue(text[i + 2]);
-      if (hi >= 0 && lo >= 0) {
-        out += static_cast<char>(hi * 16 + lo);
-        i += 2;
-        continue;
-      }
-    }
-    out += text[i];
-  }
-  return out;
-}
 
 inline bool startsWithIgnoreCase(const std::string_view text, const std::string_view prefix) {
   if (text.size() < prefix.size()) return false;
@@ -131,7 +106,7 @@ inline std::string filenameFromUrl(std::string_view url) {
   if (pathStart == std::string_view::npos) return DEFAULT_FILENAME;
 
   const std::string_view segment = url.substr(url.find_last_of('/') + 1);
-  const std::string name = detail::sanitizedOrEmpty(detail::percentDecode(segment));
+  const std::string name = detail::sanitizedOrEmpty(percentDecode(segment));
   return name.empty() ? DEFAULT_FILENAME : name;
 }
 
@@ -162,9 +137,9 @@ inline std::string filenameFromContentDisposition(const std::string_view header)
       if (const size_t quotes = value.rfind('\''); quotes != std::string_view::npos) {
         value = value.substr(quotes + 1);
       }
-      extended = detail::sanitizedOrEmpty(detail::percentDecode(value));
+      extended = detail::sanitizedOrEmpty(percentDecode(value));
     } else {
-      plain = detail::sanitizedOrEmpty(detail::percentDecode(value));
+      plain = detail::sanitizedOrEmpty(percentDecode(value));
     }
   }
 

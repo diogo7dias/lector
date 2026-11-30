@@ -1,5 +1,6 @@
 #include "HtmlTokenizer.h"
 
+#include <AsciiText.h>
 #include <Utf8.h>
 
 #include <cstring>
@@ -36,17 +37,9 @@ uint32_t numericEntity(const char* s, const size_t len) {
   if (i == len) return 0;
   uint32_t cp = 0;
   for (; i < len; ++i) {
-    const char c = s[i];
-    uint32_t digit;
-    if (c >= '0' && c <= '9')
-      digit = c - '0';
-    else if (base == 16 && c >= 'a' && c <= 'f')
-      digit = c - 'a' + 10;
-    else if (base == 16 && c >= 'A' && c <= 'F')
-      digit = c - 'A' + 10;
-    else
-      return 0;
-    cp = cp * base + digit;
+    const int digit = asciiHexValue(s[i]);
+    if (digit < 0 || digit >= static_cast<int>(base)) return 0;
+    cp = cp * base + static_cast<uint32_t>(digit);
     if (cp > 0x10FFFF) return 0;
   }
   if (cp >= 0xD800 && cp <= 0xDFFF) return 0;

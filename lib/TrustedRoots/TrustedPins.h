@@ -1,5 +1,6 @@
 #pragma once
 
+#include <AsciiText.h>
 #include <strings.h>
 
 #include <cstddef>
@@ -24,13 +25,6 @@ constexpr size_t MAX_PINS = 16;
 inline constexpr char FILE_PATH[] = "/.crosspoint/trusted_certs.txt";
 
 namespace detail {
-inline int hexValue(const char c) {
-  if (c >= '0' && c <= '9') return c - '0';
-  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
-  return -1;
-}
-
 // Calls fn(host, hex) for each well-formed line; malformed lines are skipped.
 template <class Fn>
 void forEachLine(std::string_view text, Fn fn) {
@@ -58,8 +52,8 @@ inline bool findPin(std::string_view text, std::string_view host, uint8_t out[SH
   detail::forEachLine(text, [&](std::string_view h, std::string_view hex) {
     if (found || !detail::sameHost(h, host)) return;
     for (size_t i = 0; i < SHA256_SIZE; ++i) {
-      const int hi = detail::hexValue(hex[2 * i]);
-      const int lo = detail::hexValue(hex[2 * i + 1]);
+      const int hi = asciiHexValue(hex[2 * i]);
+      const int lo = asciiHexValue(hex[2 * i + 1]);
       if (hi < 0 || lo < 0) return;
       out[i] = static_cast<uint8_t>(hi << 4 | lo);
     }
