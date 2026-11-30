@@ -69,14 +69,10 @@ class TxtReaderActivity final : public Activity {
   mutable int paraPagesFor = -1;
   mutable int paraPagesLeft = -1;
 
-  std::string readerOverridePath() const;
-  bool writeReaderOverride(const ReaderPrefs& p) const;
   void loadReaderPrefs();
   static void readerEditSinkThunk(void* ctx, const ReaderPrefs& live);
-  void persistReaderSettingsEdit(const ReaderPrefs& live) const;
+  void onPrefsChanged();
   void applyReaderSettingsEdit();
-  ReaderPrefs applyReaderPrefsFrom(const ReaderPrefs& incoming);
-  void resetReaderPrefsToGlobal();
   void openSettingsPopup();
   void openReaderSettings();
   void openReadingThemes();

@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "BookReaderPrefs.h"
 #include "BookSearchResultsActivity.h"
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
@@ -27,99 +28,32 @@
 #include "util/BusyTick.h"
 #include "util/TaskWatchdog.h"
 
-std::string TxtReaderActivity::readerOverridePath() const { return readerSidecarPath(txt->getCachePath()); }
-
 void TxtReaderActivity::loadReaderPrefs() {
   const BookReaderPrefs book = loadBookReaderPrefs(txt->getCachePath(), ReaderPrefs::fromGlobal());
   prefs_ = book.prefs;
   prefsCustom_ = book.custom;
-  if (book.migrated) writeReaderOverride(prefs_);
-}
-
-bool TxtReaderActivity::writeReaderOverride(const ReaderPrefs& p) const {
-  HalFile f;
-  if (!Storage.openFileForWrite("TRS", readerOverridePath(), f)) {
-    LOG_ERR("TRS", "Failed to open reader_override.bin for write");
-    return false;
-  }
-  if (!writeReaderPrefs(f, p)) {
-    LOG_ERR("TRS", "Short write to reader_override.bin");
-    return false;
-  }
-  return true;
+  if (book.migrated) book_reader_prefs::writeOverride("TRS", txt->getCachePath(), prefs_);
 }
 
 void TxtReaderActivity::readerEditSinkThunk(void* ctx, const ReaderPrefs& live) {
   auto* self = static_cast<TxtReaderActivity*>(ctx);
   self->readerEdit_ = live;
-  self->persistReaderSettingsEdit(live);
+  book_reader_prefs::persistLiveEdit("TRS", self->txt->getCachePath(), live, self->prefs_, self->prefsCustom_);
 }
 
-void TxtReaderActivity::persistReaderSettingsEdit(const ReaderPrefs& live) const {
-  const ReaderOverrideDecision decision = decideReaderOverride(live, prefs_, prefsCustom_);
-  switch (decision.action) {
-    case ReaderOverrideAction::Write:
-      writeReaderOverride(decision.prefs);
-      break;
-    case ReaderOverrideAction::Remove:
-      Storage.remove(readerOverridePath().c_str());
-      break;
-    case ReaderOverrideAction::Keep:
-      break;
-  }
+void TxtReaderActivity::onPrefsChanged() {
+  sdFontSystem.ensureLoadedFor(renderer, prefs_.sdFontFamilyName, prefs_.fontPointSize);
+  quietIndex_ = true;
+  pagesUntilFullRefresh = 0;
+  relayoutForFontChange();
 }
 
 void TxtReaderActivity::applyReaderSettingsEdit() {
-  ReaderPrefs edited = readerEdit_;
-  restoreBookOnlyFields(edited, prefs_);
-  if (std::memcmp(&edited, &prefs_, sizeof(ReaderPrefs)) == 0) {
+  if (!book_reader_prefs::commitEdit("TRS", txt->getCachePath(), readerEdit_, prefs_, prefsCustom_)) {
     requestUpdate();
     return;
   }
-  prefs_ = edited;
-  prefsCustom_ = true;
-  writeReaderOverride(prefs_);
-  sdFontSystem.ensureLoadedFor(renderer, prefs_.sdFontFamilyName, prefs_.fontPointSize);
-  quietIndex_ = true;
-  pagesUntilFullRefresh = 0;
-  relayoutForFontChange();
-}
-
-ReaderPrefs TxtReaderActivity::applyReaderPrefsFrom(const ReaderPrefs& incoming) {
-  ReaderPrefs next = incoming;
-  if (next.sdFontFamilyName[0] != '\0') {
-    const auto& families = sdFontSystem.registry().getFamilies();
-    const bool installed = std::any_of(families.begin(), families.end(), [&](const SdCardFontFamilyInfo& fam) {
-      return fam.name == next.sdFontFamilyName;
-    });
-    if (!installed) {
-      LOG_ERR("TRS", "Reader prefs name a missing SD font '%s' — falling back to built-in", next.sdFontFamilyName);
-      std::memset(next.sdFontFamilyName, 0, sizeof(next.sdFontFamilyName));
-      next.fontFamily = CrossPointSettings::CHAREINK;
-    }
-  }
-  if (std::memcmp(&next, &prefs_, sizeof(ReaderPrefs)) == 0) {
-    requestUpdate();
-    return next;
-  }
-  prefs_ = next;
-  prefsCustom_ = true;
-  writeReaderOverride(prefs_);
-  sdFontSystem.ensureLoadedFor(renderer, prefs_.sdFontFamilyName, prefs_.fontPointSize);
-  quietIndex_ = true;
-  pagesUntilFullRefresh = 0;
-  relayoutForFontChange();
-  return next;
-}
-
-void TxtReaderActivity::resetReaderPrefsToGlobal() {
-  Storage.remove(readerOverridePath().c_str());
-  prefs_ = ReaderPrefs::fromGlobal();
-  prefsCustom_ = false;
-  sdFontSystem.ensureLoadedFor(renderer, prefs_.sdFontFamilyName, prefs_.fontPointSize);
-  quietIndex_ = true;
-  pagesUntilFullRefresh = 0;
-  relayoutForFontChange();
+  onPrefsChanged();
 }
 
 void TxtReaderActivity::openReaderSettings() {
@@ -143,9 +77,16 @@ void TxtReaderActivity::openReadingThemes() {
                            }
                            ReaderPrefs stored = preset->prefs;
                            reader_preset_migration::keepStatusBarWhenAbsent(preset->carriesStatusBar, prefs_, stored);
-                           const ReaderPrefs adopted = applyReaderPrefsFrom(stored);
+                           ReaderPrefs adopted;
+                           const bool changed = book_reader_prefs::applyIncoming("TRS", txt->getCachePath(), stored,
+                                                                                 prefs_, prefsCustom_, &adopted);
                            if (std::memcmp(&adopted, &stored, sizeof(ReaderPrefs)) != 0) {
                              READER_PRESETS.overwrite(pr->index, adopted);
+                           }
+                           if (changed) {
+                             onPrefsChanged();
+                           } else {
+                             requestUpdate();
                            }
                          });
 }
@@ -160,7 +101,8 @@ void TxtReaderActivity::askResetReaderSettings() {
                              requestUpdate();
                              return;
                            }
-                           resetReaderPrefsToGlobal();
+                           book_reader_prefs::resetToGlobal(txt->getCachePath(), prefs_, prefsCustom_);
+                           onPrefsChanged();
                          });
 }
 
@@ -366,7 +308,7 @@ bool TxtReaderActivity::runBoundAction(const uint8_t function) {
     if (prefs_.paragraphAlignment == alignment) return true;
     prefs_.paragraphAlignment = alignment;
     prefsCustom_ = true;
-    writeReaderOverride(prefs_);
+    book_reader_prefs::writeOverride("TRS", txt->getCachePath(), prefs_);
     quietIndex_ = true;  // straight back to the page, no Indexing popup
     pagesUntilFullRefresh = 0;
     relayoutForFontChange();  // re-reads the alignment and keeps the byte on screen
@@ -377,7 +319,7 @@ bool TxtReaderActivity::runBoundAction(const uint8_t function) {
     case simple_reader_shortcut::Action::ToggleStatusBar:
       prefs_.statusBarEnabled = prefs_.statusBarEnabled ? 0 : 1;
       prefsCustom_ = true;
-      writeReaderOverride(prefs_);
+      book_reader_prefs::writeOverride("TRS", txt->getCachePath(), prefs_);
       quietIndex_ = true;
       pagesUntilFullRefresh = 0;
       relayoutForFontChange();
