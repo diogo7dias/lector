@@ -7,7 +7,6 @@ add_executable(OpdsParserTest
 )
 
 target_include_directories(OpdsParserTest PRIVATE
-  ${CMAKE_CURRENT_SOURCE_DIR}/stubs
   ${REPO_ROOT}/lib/OpdsParser
   ${REPO_ROOT}/lib/XmlParserUtils
   ${REPO_ROOT}/lib/expat

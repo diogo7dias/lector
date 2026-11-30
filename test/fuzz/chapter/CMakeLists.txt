@@ -28,7 +28,6 @@ target_include_directories(fuzz_chapter BEFORE PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/stubs
   ${CMAKE_CURRENT_SOURCE_DIR}/../common
   ${REPO_ROOT}/test/css_parser/stubs
-  ${REPO_ROOT}/test/fs_helpers/stubs
   ${REPO_ROOT}/lib/Epub
   ${REPO_ROOT}/lib/Epub/Epub
   ${REPO_ROOT}/lib/EpdFont

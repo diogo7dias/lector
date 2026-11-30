@@ -12,7 +12,6 @@ add_executable(SortesTest
 target_include_directories(SortesTest PRIVATE
   stubs
   ${REPO_ROOT}/test/css_parser/stubs
-  ${REPO_ROOT}/test/fs_helpers/stubs
   ${REPO_ROOT}/lib/FsHelpers
   ${REPO_ROOT}/lib/LibraryIndex
   ${REPO_ROOT}/lib/Utf8

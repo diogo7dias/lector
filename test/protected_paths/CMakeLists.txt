@@ -5,7 +5,6 @@ add_executable(ProtectedPathsTest
 )
 
 target_include_directories(ProtectedPathsTest PRIVATE
-  ${REPO_ROOT}/test/fs_helpers/stubs
   ${REPO_ROOT}/lib/FsHelpers
   ${REPO_ROOT}/lib/Utf8
   ${REPO_ROOT}/src

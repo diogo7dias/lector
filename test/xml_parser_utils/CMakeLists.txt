@@ -6,7 +6,6 @@ add_executable(XmlParserUtilsTest
 )
 
 target_include_directories(XmlParserUtilsTest PRIVATE
-  ${REPO_ROOT}/test/minibidi_arabic/stubs  # no-op Logging.h (real one needs Arduino)
   ${REPO_ROOT}/lib/XmlParserUtils
   ${REPO_ROOT}/lib/expat
 )

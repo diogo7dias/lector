@@ -11,7 +11,6 @@ target_include_directories(KernSparseTest PRIVATE
   ${REPO_ROOT}/lib/EpdFont/builtinFonts
   ${REPO_ROOT}/lib/Utf8
   ${REPO_ROOT}/lib/MiniBidi
-  ${REPO_ROOT}/test/minibidi_arabic/stubs  # no-op Logging.h for BidiUtils.cpp
 )
 
 target_link_libraries(KernSparseTest PRIVATE

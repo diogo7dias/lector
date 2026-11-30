@@ -9,7 +9,6 @@ add_executable(SleepFavoritesTest
 
 target_include_directories(SleepFavoritesTest PRIVATE
   ${REPO_ROOT}/src
-  ${REPO_ROOT}/test/fs_helpers/stubs
   ${REPO_ROOT}/lib/FsHelpers
   ${REPO_ROOT}/lib/Utf8
 )
