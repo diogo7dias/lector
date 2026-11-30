@@ -5,7 +5,6 @@
 #include <HalStorage.h>
 #include <I18n.h>
 #include <Memory.h>
-#include <ThumbResampler.h>
 
 #include <algorithm>
 #include <cstring>
@@ -49,26 +48,21 @@ bool CoverGridRenderer::loadThumbIntoSlot(CachedThumb& slot, const std::string& 
 
   HalFile file;
   if (!Storage.openFileForRead("GRID", thumbPath, file)) return false;
-  uint8_t hdr[54];
-  if (file.read(hdr, sizeof(hdr)) != static_cast<int>(sizeof(hdr)) || hdr[0] != 'B' || hdr[1] != 'M') return false;
-  const uint32_t offset = thumb_resampler::loadLE32(hdr + 10);
-  const int32_t rawW = static_cast<int32_t>(thumb_resampler::loadLE32(hdr + 18));
-  const int32_t rawH = static_cast<int32_t>(thumb_resampler::loadLE32(hdr + 22));
-  const uint16_t bpp = thumb_resampler::loadLE16(hdr + 28);
-  const bool topDown = rawH < 0;
-  const int w = rawW;
-  const int h = topDown ? -rawH : rawH;
-  if (bpp != 2 || w <= 0 || h <= 0 || w > 256 || h > 384) return false;
+  Bitmap bitmap(file);
+  if (bitmap.parseHeaders() != BmpReaderError::Ok) return false;
+  const int w = bitmap.getWidth();
+  const int h = bitmap.getHeight();
+  if (bitmap.getBpp() != 2 || w > 256 || h > 384) return false;
 
-  const int rowBytes = (w * 2 + 31) / 32 * 4;
+  const int rowBytes = bitmap.getRowBytes();
   const size_t totalBytes = static_cast<size_t>(rowBytes) * static_cast<size_t>(h);
   // Ensure allocation > 4096 B lands in PSRAM (CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=4096).
   auto buf = makeUniqueNoThrow<uint8_t[]>(std::max<size_t>(totalBytes, 4097));
   if (!buf) return false;
 
-  for (int y = 0; y < h; ++y) {
-    const int fileRow = topDown ? y : (h - 1 - y);
-    if (!file.seekSet(offset + static_cast<uint32_t>(fileRow) * static_cast<uint32_t>(rowBytes))) return false;
+  // parseHeaders leaves the file at the pixel data; rows follow in file order.
+  for (int fileRow = 0; fileRow < h; ++fileRow) {
+    const int y = bitmap.isTopDown() ? fileRow : (h - 1 - fileRow);
     if (file.read(buf.get() + static_cast<size_t>(y) * static_cast<size_t>(rowBytes), rowBytes) != rowBytes) {
       return false;
     }
