@@ -4938,73 +4938,25 @@ function retryAllFailedUploads() {
       em: 1, i: 1, strong: 1, b: 1, u: 1, sup: 1, sub: 1,
       br: 2, hr: 2, a: 3
     };
-    if (typeof DOMParser !== 'undefined') {
-      const doc = new DOMParser().parseFromString(raw, 'text/html');
-      doc.querySelectorAll('script,style,noscript,iframe,svg,form,input,button,nav').forEach(el => el.remove());
-      function serializeNode(node) {
-        if (node.nodeType === 3) return escapeXml(node.nodeValue || '');
-        if (node.nodeType !== 1) return '';
-        const tag = node.tagName.toLowerCase();
-        const kind = allowed[tag];
-        const inner = Array.from(node.childNodes).map(serializeNode).join('');
-        if (!kind) return inner;
-        if (kind === 2) return '<' + tag + '/>';
-        if (kind === 3) {
-          const href = (node.getAttribute('href') || '').trim();
-          if (/^https?:\/\//i.test(href)) return '<a href="' + escapeXml(href) + '">' + inner + '</a>';
-          return inner;
-        }
-        return '<' + tag + '>' + inner + '</' + tag + '>';
-      }
-      const xhtml = serializeNode(doc.body).trim();
-      return xhtml || plainTextToXhtml(doc.body.textContent || '');
-    }
-    // Headless fallback (e.g. Node unit tests): strip dangerous blocks and normalize tags to valid XHTML.
-    let cleaned = raw
-      .replace(/<(script|style|noscript|iframe|svg|form)[\s\S]*?<\/\1>/gi, '')
-      .replace(/<!--[\s\S]*?-->/g, '');
-    const out = [];
-    const stack = [];
-    const tokenRe = /<(\/?)([a-zA-Z][a-zA-Z0-9]*)([^>]*)>|([^<]+)/g;
-    let m;
-    while ((m = tokenRe.exec(cleaned)) !== null) {
-      if (m[4] !== undefined) {
-        const text = m[4].replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<')
-          .replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#0?39;/gi, "'");
-        out.push(escapeXml(text));
-        continue;
-      }
-      const isClose = m[1] === '/';
-      const tag = m[2].toLowerCase();
-      const attrs = m[3] || '';
+    const doc = new DOMParser().parseFromString(raw, 'text/html');
+    doc.querySelectorAll('script,style,noscript,iframe,svg,form,input,button,nav').forEach(el => el.remove());
+    function serializeNode(node) {
+      if (node.nodeType === 3) return escapeXml(node.nodeValue || '');
+      if (node.nodeType !== 1) return '';
+      const tag = node.tagName.toLowerCase();
       const kind = allowed[tag];
-      if (!kind) continue;
-      if (kind === 2) {
-        if (!isClose) out.push('<' + tag + '/>');
-        continue;
+      const inner = Array.from(node.childNodes).map(serializeNode).join('');
+      if (!kind) return inner;
+      if (kind === 2) return '<' + tag + '/>';
+      if (kind === 3) {
+        const href = (node.getAttribute('href') || '').trim();
+        if (/^https?:\/\//i.test(href)) return '<a href="' + escapeXml(href) + '">' + inner + '</a>';
+        return inner;
       }
-      if (!isClose) {
-        if (kind === 3) {
-          const hm = attrs.match(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
-          const href = hm ? (hm[1] || hm[2] || '').trim() : '';
-          if (/^https?:\/\//i.test(href)) {
-            out.push('<a href="' + escapeXml(href) + '">');
-            stack.push('a');
-          }
-        } else {
-          out.push('<' + tag + '>');
-          stack.push(tag);
-        }
-      } else {
-        const idx = stack.lastIndexOf(tag);
-        if (idx !== -1) {
-          while (stack.length > idx) out.push('</' + stack.pop() + '>');
-        }
-      }
+      return '<' + tag + '>' + inner + '</' + tag + '>';
     }
-    while (stack.length) out.push('</' + stack.pop() + '>');
-    const result = out.join('').trim();
-    return result ? '<div>' + result + '</div>' : plainTextToXhtml(raw);
+    const xhtml = serializeNode(doc.body).trim();
+    return xhtml || plainTextToXhtml(doc.body.textContent || '');
   }
 
   function articleBodyToXhtml(body, format) {

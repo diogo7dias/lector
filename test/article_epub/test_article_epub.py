@@ -30,6 +30,7 @@ def main() -> int:
         with open(driver, "w", encoding="utf-8") as f:
             f.write(f"const fs = require('fs');\n")
             f.write(f"const JSZip = require({jszip_path!r});\n")
+            f.write(f"require({os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dom_shim.js')!r});\n")
             f.write(builder_js + "\n")
             f.write(
                 """
@@ -54,7 +55,7 @@ def main() -> int:
       title: 'HTML Clip',
       author: '',
       format: 'auto',
-      body: '<article><h2>Headline</h2><p>Body <script>alert(1)</script><strong>text</strong> &amp; link <a href="https://example.com">here</a><br>next line.</p></article>'
+      body: '<article><h2>Headline</h2><p>Body <script>alert(1)</script><strong>text</strong> &amp; link <a href="https://example.com">here</a> <a href="javascript:alert(2)">bad</a><br>next line.</p></article>'
     }
   ];
   for (const c of cases) {
@@ -90,7 +91,7 @@ def main() -> int:
                 "html.epub",
                 "HTML Clip",
                 ["Headline", "Body", "text", "here", "next line."],
-                ["alert(1)", "<script"],
+                ["alert(1)", "<script", "javascript:"],
             ),
         ]:
             epub_path = os.path.join(tmp, name)
