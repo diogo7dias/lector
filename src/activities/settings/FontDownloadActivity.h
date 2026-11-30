@@ -18,12 +18,10 @@
 // support a new manifest schema.
 #define FONTS_MANIFEST_VERSION 1
 
-// Repository that hosts the font releases. A build can point the reader at a
-// different library by defining FONT_MANIFEST_REPO; the tag composition below
-// stays intact, so the device still asks for the release matching its own
-// manifest and .cpfont versions.
+// Repository that hosts the font releases, set by platformio.ini. No fallback:
+// a build without it must fail rather than fetch another project's library.
 #ifndef FONT_MANIFEST_REPO
-#define FONT_MANIFEST_REPO "crosspoint-reader/crosspoint-fonts"
+#error "FONT_MANIFEST_REPO must be defined (platformio.ini base build_flags)"
 #endif
 
 #ifndef FONT_MANIFEST_URL

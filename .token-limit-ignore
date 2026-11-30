@@ -3,7 +3,6 @@ lib/EpdFont/builtinFonts/
 lib/expat/
 lib/uzlib/
 lib/miniz/third_party/
-lib/picojpeg/
 
 # Generated tables, vendored code, patches, data
 sim/qemu-patches/*.patch
