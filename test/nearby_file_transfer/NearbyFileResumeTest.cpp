@@ -176,6 +176,9 @@ TEST(NearbyFileResume, PicksUpWhereItStoppedAndAgreesOnTheWholeFileChecksum) {
   ASSERT_EQ(straight.written, file);
   ASSERT_EQ(straightReceiver.state(), TransferState::DONE);
   const uint32_t wholeFileCrc = straightSender.crc32();
+  // Pinned to Python zlib.crc32 of the same bytes: readers already in the field
+  // compare this value with their own, so the algorithm must never drift.
+  ASSERT_EQ(wholeFileCrc, 0x88B201E1u);
 
   // Now the same file, cut off after two chunks.
   now = 1000;
