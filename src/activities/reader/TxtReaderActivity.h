@@ -103,6 +103,8 @@ class TxtReaderActivity final : public Activity {
   bool loadPageAtOffset(size_t offset, std::vector<TxtLine>& outLines, size_t& nextOffset);
   void buildPageIndex();
   bool loadPageIndexCache();
+  void rebuildPageIndex();
+  uint32_t savedPageOffset() const;
   void detectEncoding();
   void savePageIndexCache() const;
   void saveProgress(uint32_t page);

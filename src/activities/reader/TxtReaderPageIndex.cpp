@@ -9,6 +9,7 @@
 
 #include "TxtReaderActivity.h"
 #include "components/UITheme.h"
+#include "util/ProgressFile.h"
 
 namespace {
 constexpr size_t CHUNK_SIZE = 8 * 1024;  // 8KB chunk for reading
@@ -384,6 +385,54 @@ bool TxtReaderActivity::loadPageIndexCache() {
   totalPages = pageOffsets.size();
   LOG_DBG("TRS", "Loaded page index cache: %d pages", totalPages);
   return true;
+}
+
+void TxtReaderActivity::rebuildPageIndex() {
+  // progress.bin holds a page number of the index still on the card, and the new index can
+  // cut pages elsewhere (0.65.0 laid TXT out 22 rows a page, 0.66.0 23). Note the byte that
+  // page starts at before the rebuild replaces the old index, then land on the page holding it.
+  const uint32_t anchor = savedPageOffset();
+  buildPageIndex();
+  savePageIndexCache();
+  loadProgress();
+  if (anchor == UINT32_MAX || pageOffsets.empty()) return;
+  const auto after = std::upper_bound(pageOffsets.begin(), pageOffsets.end(), anchor);
+  const int page = std::max(0, static_cast<int>(after - pageOffsets.begin()) - 1);
+  if (page == currentPage) return;
+  LOG_INF("TRS", "Progress remapped: page %d -> %d (byte %u)", currentPage, page, static_cast<unsigned>(anchor));
+  currentPage = page;
+  saveProgress(page);  // at once: the old index is gone, so the old page number can't be remapped again
+}
+
+uint32_t TxtReaderActivity::savedPageOffset() const {
+  uint8_t saved[4];
+  HalFile progress;
+  if (!ProgressFile::openForRead("TRS", txt->getCachePath(), progress) || progress.read(saved, 4) != 4) {
+    return UINT32_MAX;
+  }
+  const uint32_t page = saved[0] | (saved[1] << 8);
+
+  HalFile f;
+  if (!Storage.openFileForRead("TRS", txt->getCachePath() + "/index.bin", f)) return UINT32_MAX;
+  uint32_t magic = 0;
+  uint8_t version = 0;
+  uint32_t fileSize = 0;
+  serialization::readPod(f, magic);
+  serialization::readPod(f, version);
+  serialization::readPod(f, fileSize);
+  if (magic != CACHE_MAGIC || version < 6 || version > CACHE_VERSION || fileSize != txt->getFileSize()) {
+    return UINT32_MAX;
+  }
+  // The page count follows a fixed 26-byte header; version 7 added the character spacing byte.
+  const size_t countAt = version >= 7 ? 27 : 26;
+  uint32_t numPages = 0;
+  uint32_t offset = UINT32_MAX;
+  if (!f.seek(countAt) || !serialization::readPod(f, numPages) || page >= numPages ||
+      !f.seek(countAt + sizeof(numPages) + page * sizeof(offset)) || !serialization::readPod(f, offset) ||
+      offset >= fileSize) {
+    return UINT32_MAX;
+  }
+  return offset;
 }
 
 void TxtReaderActivity::savePageIndexCache() const {

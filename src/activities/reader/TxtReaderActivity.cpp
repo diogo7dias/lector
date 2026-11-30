@@ -296,13 +296,11 @@ void TxtReaderActivity::initializeReader() {
   detectEncoding();
 
   // Try to load cached page index first
-  if (!loadPageIndexCache()) {
-    // Cache not found, build page index
-    buildPageIndex();
-    savePageIndexCache();
+  if (loadPageIndexCache()) {
+    loadProgress();
+  } else {
+    rebuildPageIndex();
   }
-
-  loadProgress();
 
   initialized = true;
 }
