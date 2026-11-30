@@ -187,7 +187,8 @@ Endpoint reference: `docs/webserver-endpoints.md`.
 
 Some sources are generated and should not be edited manually.
 
-- `scripts/build_html.py` generates `src/network/html/*.generated.h` from HTML files
+- `scripts/build_html.py` generates `src/network/html/*.generated.h` from HTML files; a
+  `/*#include name.css*/` in a page's `<style>` inlines the shared `src/network/html/include/name.css`
 - `scripts/gen_i18n.py` generates `lib/I18n/I18nKeys.h`, `I18nStrings.h`, and `I18nStrings.cpp`
 
 When editing related source assets, regenerate via normal build steps/scripts.

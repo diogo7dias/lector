@@ -51,6 +51,20 @@ def read_text(path: str) -> str:
     with open(path, "r", encoding="utf-8") as f:
         return f.read()
 
+INCLUDE = re.compile(r"/\*#include ([\w.-]+)\*/")
+
+def inline_includes(root: str, text: str) -> str:
+    """Replace each `/*#include name*/` with the file `include/name` next to the page.
+
+    Pages share their common CSS this way and still go out as one response each.
+    The shared CSS goes in without comments and with its whitespace collapsed, so each
+    page stores no more bytes than when it held its own copy.
+    """
+    def css(m):
+        text = read_text(os.path.join(root, "include", m.group(1)))
+        return re.sub(r"\s+", " ", re.sub(r"/\*.*?\*/", "", text, flags=re.DOTALL)).strip()
+    return INCLUDE.sub(css, text)
+
 def sources():
     """Yield (folder, file name, text) for every page and script.
 
@@ -58,11 +72,11 @@ def sources():
     for the repository's file size limit; they are joined in name order into `x.js`.
     """
     for root, dirs, files in os.walk(SRC_DIR):
-        if root.endswith(".parts"):
+        if root.endswith(".parts") or os.path.basename(root) == "include":
             continue
         for file in files:
             if file.endswith(".html") or file.endswith(".js"):
-                yield root, file, read_text(os.path.join(root, file))
+                yield root, file, inline_includes(root, read_text(os.path.join(root, file)))
         for d in dirs:
             if d.endswith(".parts"):
                 parts = sorted(p for p in os.listdir(os.path.join(root, d)) if p.endswith(".js"))
