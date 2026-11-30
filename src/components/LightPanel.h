@@ -248,6 +248,7 @@ class LightPanel {
     const uint64_t total = Storage.sdTotalBytes();
     const uint64_t used = Storage.sdUsedBytes();
     freeBytes_ = total > used ? total - used : 0;
+    LOG_INF("PANEL", "SD free %lu KB", static_cast<unsigned long>(freeBytes_ / 1024));
   }
 
   void runAction(const uint8_t function, const std::function<void()>& requestUpdate) {

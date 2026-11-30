@@ -69,11 +69,7 @@ HalStorage::HalStorage() {
 
 // begin() and ready() are only called from setup, no need to acquire mutex for them
 
-bool HalStorage::begin() {
-  usedBytesValid = false;
-  usedBytesDirty = false;  // SDCardManager::begin() drops its own figure too
-  return SDCard.begin();
-}
+bool HalStorage::begin() { return SDCard.begin(); }
 
 bool HalStorage::ready() const { return SDCard.ready(); }
 
@@ -81,7 +77,6 @@ bool HalStorage::ready() const { return SDCard.ready(); }
 // built from the SDK's existing public hooks so the pinned submodule stays untouched.
 void HalStorage::prepareForDeepSleep() {
   StorageLock lock;
-  usedBytesValid = false;
 #if FREEINK_SD_SDMMC
   if (cardLentToUsbHost) return;
 #endif
@@ -117,7 +112,6 @@ bool HalStorage::beginUsbDrive() {
   // Lent before the volume is detached: a file opened earlier still points at the
   // detached volume's sectors and must fail from here on, not write through it.
   cardLentToUsbHost = true;
-  usedBytesValid = false;
   // Flush before the host takes the card; on failure keep the mount and the firmware's
   // access, as freeink-sdk 07567ed does.
   if (!syncVolume()) {
@@ -203,40 +197,21 @@ size_t HalStorage::readFileToBuffer(const char* path, char* buffer, size_t buffe
 bool HalStorage::writeFile(const char* path, const String& content) {
   HalStorage::StorageLock lock;
   if (cardLentToUsbHost) return false;
-  invalidateUsedBytes();
   return SDCard.writeFile(path, content);
 }
 
 bool HalStorage::ensureDirectoryExists(const char* path) {
   HalStorage::StorageLock lock;
   if (cardLentToUsbHost) return false;
-  invalidateUsedBytes();
   return SDCard.ensureDirectoryExists(path);
 }
 
 uint64_t HalStorage::sdTotalBytes() { HAL_STORAGE_WRAPPED_CALL(sdTotalBytes); }
 
-void HalStorage::invalidateUsedBytes() {
-  usedBytesValid = false;
-  usedBytesDirty = true;
-  usedBytesDirtyAt = millis();
-}
-
 uint64_t HalStorage::sdUsedBytes() {
-  // SDCardManager keeps its own figure for 20 s (USED_BYTES_CACHE_TTL_MS, private there) and
-  // has no way to be told about a write. A figure read sooner than that after a write may
-  // predate the write, so it is passed on but not kept: kept, it would stay wrong until
-  // the next write. From 20 s on, SDCardManager has either rescanned or does so now.
-  static constexpr uint32_t USED_BYTES_SETTLE_MS = 20000;
   HalStorage::StorageLock lock;
   if (cardLentToUsbHost) return 0;
-  if (!usedBytesValid) {
-    cachedUsedBytes = SDCard.sdUsedBytes();
-    if (usedBytesDirty && millis() - usedBytesDirtyAt < USED_BYTES_SETTLE_MS) return cachedUsedBytes;
-    usedBytesDirty = false;
-    usedBytesValid = true;
-  }
-  return cachedUsedBytes;
+  return SDCard.sdUsedBytes();  // SDCardManager rescans the FAT at most every 20 s
 }
 
 class HalFile::Impl {
@@ -282,7 +257,6 @@ HalFile HalStorage::open(const char* path, const oflag_t oflag) {
   if (cardLentToUsbHost) return {};
   if ((oflag & (O_WRONLY | O_RDWR | O_CREAT | O_TRUNC)) != 0) {
     noteBookPath(path);
-    invalidateUsedBytes();
   }
   impl->file = SDCard.open(path, oflag);
   return HalFile(std::move(impl));
@@ -291,7 +265,6 @@ HalFile HalStorage::open(const char* path, const oflag_t oflag) {
 bool HalStorage::mkdir(const char* path, const bool pFlag) {
   HalStorage::StorageLock lock;
   if (cardLentToUsbHost) return false;
-  invalidateUsedBytes();
   return SDCard.mkdir(path, pFlag);
 }
 
@@ -301,7 +274,6 @@ bool HalStorage::remove(const char* path) {
   HalStorage::StorageLock lock;
   if (cardLentToUsbHost) return false;
   noteBookPath(path);
-  invalidateUsedBytes();
   return SDCard.remove(path);
 }
 bool HalStorage::rename(const char* oldPath, const char* newPath) {
@@ -309,14 +281,12 @@ bool HalStorage::rename(const char* oldPath, const char* newPath) {
   if (cardLentToUsbHost) return false;
   noteBookPath(oldPath);
   noteBookPath(newPath);
-  invalidateUsedBytes();
   return SDCard.rename(oldPath, newPath);
 }
 
 bool HalStorage::rmdir(const char* path) {
   HalStorage::StorageLock lock;
   if (cardLentToUsbHost) return false;
-  invalidateUsedBytes();
   return SDCard.rmdir(path);
 }
 
@@ -351,7 +321,6 @@ bool HalStorage::openFileForWrite(const char* moduleName, const char* path, HalF
   }
   if (!cardLentToUsbHost) {
     noteBookPath(path);
-    invalidateUsedBytes();
   }
   const bool ok = !cardLentToUsbHost && SDCard.openFileForWrite(moduleName, path, impl->file);
   file = HalFile(std::move(impl));
@@ -369,7 +338,6 @@ bool HalStorage::openFileForWrite(const char* moduleName, const String& path, Ha
 bool HalStorage::removeDir(const char* path) {
   HalStorage::StorageLock lock;
   if (cardLentToUsbHost) return false;
-  invalidateUsedBytes();
   return SDCard.removeDir(path);
 }
 
@@ -412,21 +380,18 @@ size_t HalFile::write(const uint8_t* buf, size_t count) {
   HalStorage::StorageLock lock;
   assert(impl != nullptr);
   if (cardLentToUsbHost) return 0;
-  HalStorage::getInstance().invalidateUsedBytes();
   return impl->file.write(buf, count);
 }
 size_t HalFile::write(const void* buf, size_t count) {
   HalStorage::StorageLock lock;
   assert(impl != nullptr);
   if (cardLentToUsbHost) return 0;
-  HalStorage::getInstance().invalidateUsedBytes();
   return impl->file.write(buf, count);
 }
 size_t HalFile::write(uint8_t b) {
   HalStorage::StorageLock lock;
   assert(impl != nullptr);
   if (cardLentToUsbHost) return 0;
-  HalStorage::getInstance().invalidateUsedBytes();
   return impl->file.write(b);
 }
 bool HalFile::rename(const char* newPath) {
@@ -434,7 +399,6 @@ bool HalFile::rename(const char* newPath) {
   assert(impl != nullptr);
   if (cardLentToUsbHost) return false;
   HalStorage::getInstance().noteBookPath(newPath);
-  HalStorage::getInstance().invalidateUsedBytes();
   return impl->file.rename(newPath);
 }
 bool HalFile::isDirectory() const { HAL_FILE_FORWARD_CALL(isDirectory, ); }  // already thread-safe, no need to wrap
