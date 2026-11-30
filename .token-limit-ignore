@@ -5,8 +5,7 @@ lib/uzlib/
 lib/miniz/third_party/
 lib/picojpeg/
 
-# Mockups, generated tables, vendored code, patches, data
-mockups/*.html
+# Generated tables, vendored code, patches, data
 sim/qemu-patches/*.patch
 lib/MiniBidi/minibidi.c
 lib/Utf8/Utf8ComposeTable.h
