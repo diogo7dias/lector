@@ -15,7 +15,6 @@
 #include <algorithm>
 #include <limits>
 
-#include "BookReaderPrefs.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "MappedInputManager.h"
@@ -80,7 +79,7 @@ void TxtReaderActivity::onExit() {
   // Persist reading progress % to the recents store so the home in-progress list shows a
   // [NN%] badge for TXT books (EPUB writes this on exit too; comics/XTC intentionally do not).
   // setProgress skips the SD write when unchanged, so this is cheap on every exit.
-  if (txt && totalPages > 0 && !pendingDeleteBook) {
+  if (txt && totalPages > 0 && !pendingDeleteBook_) {
     const int pct = reading_percent::pagePercent(currentPage, totalPages);
     RECENT_BOOKS.setProgress(txt->getPath(), pct);
     // Same number again, beside the book's cache, for the file browser's row badge and its
@@ -101,7 +100,7 @@ void TxtReaderActivity::onExit() {
   // Deleting the book the reader is holding happens here, after the Txt (and any open
   // handle on the file) is released — removing a file with a handle still open is what
   // the EPUB reader's move-on-exit filing avoids in the same way.
-  const std::string deletePath = pendingDeleteBook && txt ? txt->getPath() : std::string();
+  const std::string deletePath = pendingDeleteBook_ && txt ? txt->getPath() : std::string();
   txt.reset();
   if (!deletePath.empty()) deleteOpenedBook(deletePath);
 
@@ -176,7 +175,7 @@ void TxtReaderActivity::loop() {
         prefs_.statusBarEnabled = step.next.enabled;
         prefs_.sbPageFormat = step.next.pageFormat;
         prefsCustom_ = true;
-        book_reader_prefs::writeOverride("TRS", txt->getCachePath(), prefs_);
+        writeReaderOverride();
         if (step.layoutChanged) {
           quietIndex_ = true;
           pagesUntilFullRefresh = 0;

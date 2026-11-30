@@ -10,10 +10,10 @@
 #include "ReaderProgressSaveDebouncer.h"
 #include "ReaderUtils.h"
 #include "SimpleReaderShortcut.h"
-#include "activities/Activity.h"
+#include "TxtBookActivity.h"
 #include "components/OptionPopup.h"
 
-class TxtReaderActivity final : public Activity {
+class TxtReaderActivity final : public TxtBookActivity {
   std::unique_ptr<Txt> txt;
 
   int currentPage = 0;
@@ -36,11 +36,6 @@ class TxtReaderActivity final : public Activity {
   bool unsupportedEncoding = false;  // UTF-16 file: nothing indexed, a message instead
   bool legacy8Bit = false;           // Windows-1252 / Latin-1 bytes, decoded to UTF-8 per page
 
-  // Per-book look (loaded from <cachePath>/reader_override.bin, or global default).
-  ReaderPrefs prefs_;
-  bool prefsCustom_ = false;
-  ReaderPrefs readerEdit_;
-
   // Pairs the Back release with the press this activity saw, so a release left over by a
   // child screen that closed on press is not read as "leave the book".
   ReaderUtils::ButtonPressLatch backLatch_;
@@ -58,10 +53,6 @@ class TxtReaderActivity final : public Activity {
 
   // Confirm inside a TXT book opens the book popup (Text Settings, Reading Themes, Reset, Delete).
   OptionPopup settingsPopup;
-  // Set when the popup's Delete row has been confirmed; the file and its cache are
-  // removed in onExit, after the Txt handle is released, the same ordering the EPUB
-  // reader uses for its move-on-exit filing.
-  bool pendingDeleteBook = false;
   // Status bar only, this sitting: forward turns ("+N").
   int sessionPages = 0;
   // Pages-to-paragraph answer for page paraPagesFor (-1 = none), kept so a redraw of
@@ -69,16 +60,10 @@ class TxtReaderActivity final : public Activity {
   mutable int paraPagesFor = -1;
   mutable int paraPagesLeft = -1;
 
-  void loadReaderPrefs();
-  static void readerEditSinkThunk(void* ctx, const ReaderPrefs& live);
-  void onPrefsChanged();
-  void applyReaderSettingsEdit();
+  Txt* book() const override { return txt.get(); }
+  void onPrefsChanged() override;
   void openSettingsPopup();
-  void openReaderSettings();
-  void openReadingThemes();
-  void askResetReaderSettings();
   void openBookSearch();
-  void askDeleteBook();
   std::string lastSearchQuery;
   // Re-layout after a font or look change: rebuilds the page index against the new
   // look and lands on the page holding the byte the reader was showing before.
@@ -111,7 +96,7 @@ class TxtReaderActivity final : public Activity {
  public:
   explicit TxtReaderActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::unique_ptr<Txt> txt,
                              int initialRefreshCountdown)
-      : Activity(activity_name::kTxtReader, renderer, mappedInput),
+      : TxtBookActivity(activity_name::kTxtReader, "TRS", renderer, mappedInput),
         txt(std::move(txt)),
         pagesUntilFullRefresh(initialRefreshCountdown) {}
   void onEnter() override;

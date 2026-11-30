@@ -11,10 +11,10 @@
 #include "ReaderProgressSaveDebouncer.h"
 #include "ReaderUtils.h"
 #include "SimpleReaderShortcut.h"
-#include "activities/Activity.h"
+#include "TxtBookActivity.h"
 #include "components/OptionPopup.h"
 
-class MarkdownReaderActivity final : public Activity {
+class MarkdownReaderActivity final : public TxtBookActivity {
   std::unique_ptr<Txt> txt_;
   std::unique_ptr<MarkdownSection> section_;
 
@@ -24,11 +24,6 @@ class MarkdownReaderActivity final : public Activity {
   int sessionPages_ = 0;
   bool initialized_ = false;
   bool quietBuild_ = false;
-  bool pendingDeleteBook_ = false;
-
-  ReaderPrefs prefs_;
-  bool prefsCustom_ = false;
-  ReaderPrefs readerEdit_;
 
   int marginTop_ = 0;
   int marginRight_ = 0;
@@ -39,10 +34,8 @@ class MarkdownReaderActivity final : public Activity {
   OptionPopup menuPopup_;
   ReaderProgressSaveDebouncer progressSaveDebouncer_;
 
-  void loadReaderPrefs();
-  static void readerEditSinkThunk(void* ctx, const ReaderPrefs& live);
-  void applyReaderSettingsEdit();
-  void onPrefsChanged();
+  Txt* book() const override { return txt_.get(); }
+  void onPrefsChanged() override;
 
   void initializeReader();
   void relayoutPreservingPercent();
@@ -53,17 +46,13 @@ class MarkdownReaderActivity final : public Activity {
   void jumpToAdjacentHeading(bool forward);
   void openMenuPopup();
   void openTocPopup();
-  void openReaderSettings();
-  void openReadingThemes();
-  void askResetReaderSettings();
-  void askDeleteBook();
   void saveProgress(uint32_t page);
   void loadProgress();
 
  public:
   explicit MarkdownReaderActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::unique_ptr<Txt> txt,
                                   int initialRefreshCountdown)
-      : Activity(activity_name::kMarkdownReader, renderer, mappedInput),
+      : TxtBookActivity(activity_name::kMarkdownReader, "MDR", renderer, mappedInput),
         txt_(std::move(txt)),
         pagesUntilFullRefresh_(initialRefreshCountdown) {}
 

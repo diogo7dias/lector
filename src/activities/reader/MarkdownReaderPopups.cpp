@@ -2,39 +2,17 @@
 #include <Memory.h>
 
 #include <algorithm>
-#include <cstring>
 #include <vector>
 
-#include "BookReaderPrefs.h"
 #include "CrossPointSettings.h"
 #include "MarkdownReaderActivity.h"
-#include "ReaderPresetMigration.h"
-#include "ReaderPresetStore.h"
-#include "ReaderPresetsActivity.h"
 #include "SdCardFontSystem.h"
-#include "activities/settings/TextSettingsActivity.h"
-#include "activities/util/ConfirmationActivity.h"
-#include "util/BookFilingNames.h"
-
-void MarkdownReaderActivity::readerEditSinkThunk(void* ctx, const ReaderPrefs& live) {
-  auto* self = static_cast<MarkdownReaderActivity*>(ctx);
-  self->readerEdit_ = live;
-  book_reader_prefs::persistLiveEdit("MDR", self->txt_->getCachePath(), live, self->prefs_, self->prefsCustom_);
-}
 
 void MarkdownReaderActivity::onPrefsChanged() {
   sdFontSystem.ensureLoadedFor(renderer, prefs_.sdFontFamilyName, prefs_.fontPointSize);
   quietBuild_ = true;
   pagesUntilFullRefresh_ = 0;
   relayoutPreservingPercent();
-}
-
-void MarkdownReaderActivity::applyReaderSettingsEdit() {
-  if (!book_reader_prefs::commitEdit("MDR", txt_->getCachePath(), readerEdit_, prefs_, prefsCustom_)) {
-    requestUpdate();
-    return;
-  }
-  onPrefsChanged();
 }
 
 void MarkdownReaderActivity::openTocPopup() {
@@ -54,70 +32,6 @@ void MarkdownReaderActivity::openTocPopup() {
     requestUpdate();
   });
   requestUpdate();
-}
-
-void MarkdownReaderActivity::openReaderSettings() {
-  readerEdit_ = prefs_;
-  startActivityForResult(std::make_unique<TextSettingsActivity>(renderer, mappedInput, &sdFontSystem.registry(), prefs_,
-                                                                &MarkdownReaderActivity::readerEditSinkThunk, this),
-                         [this](const ActivityResult&) { applyReaderSettingsEdit(); });
-}
-
-void MarkdownReaderActivity::openReadingThemes() {
-  // No Send row, as in the TXT reader: nothing here releases the book for the radio.
-  startActivityForResult(
-      makeUniqueNoThrow<ReaderPresetsActivity>(renderer, mappedInput, prefs_, /*inBook=*/true, /*canSendNearby=*/false),
-      [this](const ActivityResult& res) {
-        const auto* pr = res.isCancelled ? nullptr : std::get_if<PresetResult>(&res.data);
-        const ReaderPreset* preset = pr && !pr->sendNearby ? READER_PRESETS.get(pr->index) : nullptr;
-        if (!preset) {
-          requestUpdate();
-          return;
-        }
-        ReaderPrefs stored = preset->prefs;
-        reader_preset_migration::keepStatusBarWhenAbsent(preset->carriesStatusBar, prefs_, stored);
-        ReaderPrefs adopted;
-        const bool changed =
-            book_reader_prefs::applyIncoming("MDR", txt_->getCachePath(), stored, prefs_, prefsCustom_, &adopted);
-        if (std::memcmp(&adopted, &stored, sizeof(ReaderPrefs)) != 0) {
-          READER_PRESETS.overwrite(pr->index, adopted);
-        }
-        if (changed) {
-          onPrefsChanged();
-        } else {
-          requestUpdate();
-        }
-      });
-}
-
-void MarkdownReaderActivity::askResetReaderSettings() {
-  if (!txt_) return;
-  const std::string name = std::string(bookfiling::fileNameOf(txt_->getPath()));
-  startActivityForResult(std::make_unique<ConfirmationActivity>(renderer, mappedInput,
-                                                                tr(STR_RESET_READER_SETTINGS) + std::string("?"), name),
-                         [this](const ActivityResult& res) {
-                           if (res.isCancelled) {
-                             requestUpdate();
-                             return;
-                           }
-                           book_reader_prefs::resetToGlobal(txt_->getCachePath(), prefs_, prefsCustom_);
-                           onPrefsChanged();
-                         });
-}
-
-void MarkdownReaderActivity::askDeleteBook() {
-  if (!txt_) return;
-  const std::string name = std::string(bookfiling::fileNameOf(txt_->getPath()));
-  startActivityForResult(
-      std::make_unique<ConfirmationActivity>(renderer, mappedInput, tr(STR_DELETE_BOOK) + std::string("?"), name),
-      [this](const ActivityResult& res) {
-        if (res.isCancelled) {
-          requestUpdate();
-          return;
-        }
-        pendingDeleteBook_ = true;
-        onGoHome();
-      });
 }
 
 void MarkdownReaderActivity::openMenuPopup() {
@@ -198,7 +112,7 @@ bool MarkdownReaderActivity::runBoundAction(const uint8_t function) {
     if (prefs_.paragraphAlignment == alignment) return true;
     prefs_.paragraphAlignment = alignment;
     prefsCustom_ = true;
-    book_reader_prefs::writeOverride("MDR", txt_->getCachePath(), prefs_);
+    writeReaderOverride();
     quietBuild_ = true;
     pagesUntilFullRefresh_ = 0;
     relayoutPreservingPercent();
@@ -208,7 +122,7 @@ bool MarkdownReaderActivity::runBoundAction(const uint8_t function) {
     case simple_reader_shortcut::Action::ToggleStatusBar:
       prefs_.statusBarEnabled = prefs_.statusBarEnabled ? 0 : 1;
       prefsCustom_ = true;
-      book_reader_prefs::writeOverride("MDR", txt_->getCachePath(), prefs_);
+      writeReaderOverride();
       quietBuild_ = true;
       pagesUntilFullRefresh_ = 0;
       relayoutPreservingPercent();
