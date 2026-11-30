@@ -3,7 +3,6 @@
 #include <BmpWriter.h>
 #include <HalDisplay.h>
 #include <HalStorage.h>
-#include <InflateStream.h>
 #include <Logging.h>
 #include <Memory.h>
 #include <freertos/FreeRTOS.h>
@@ -13,39 +12,9 @@
 #include <cstring>
 
 #include "BitmapHelpers.h"
-
-// Paeth predictor function per PNG spec
-inline uint8_t paethPredictor(uint8_t a, uint8_t b, uint8_t c) {
-  int p = static_cast<int>(a) + b - c;
-  int pa = p > a ? p - a : a - p;
-  int pb = p > b ? p - b : b - p;
-  int pc = p > c ? p - c : c - p;
-  if (pa <= pb && pa <= pc) return a;
-  if (pb <= pc) return b;
-  return c;
-}
+#include "PngDecoder.h"
 
 namespace {
-// PNG constants
-uint8_t PNG_SIGNATURE[8] = {137, 80, 78, 71, 13, 10, 26, 10};
-
-// PNG color types
-enum PngColorType : uint8_t {
-  PNG_COLOR_GRAYSCALE = 0,
-  PNG_COLOR_RGB = 2,
-  PNG_COLOR_PALETTE = 3,
-  PNG_COLOR_GRAYSCALE_ALPHA = 4,
-  PNG_COLOR_RGBA = 6,
-};
-
-// PNG filter types
-enum PngFilter : uint8_t {
-  PNG_FILTER_NONE = 0,
-  PNG_FILTER_SUB = 1,
-  PNG_FILTER_UP = 2,
-  PNG_FILTER_AVERAGE = 3,
-  PNG_FILTER_PAETH = 4,
-};
 
 void yieldDuringDecode(uint8_t& rowsSinceYield) {
   if (++rowsSinceYield < 8) return;
@@ -53,157 +22,7 @@ void yieldDuringDecode(uint8_t& rowsSinceYield) {
   vTaskDelay(1);
 }
 
-// Read a big-endian 32-bit value from file
-bool readBE32(HalFile& file, uint32_t& value) {
-  uint8_t buf[4];
-  if (file.read(buf, 4) != 4) return false;
-  value = (static_cast<uint32_t>(buf[0]) << 24) | (static_cast<uint32_t>(buf[1]) << 16) |
-          (static_cast<uint32_t>(buf[2]) << 8) | buf[3];
-  return true;
-}
-
 }  // namespace
-
-// Context for streaming PNG decompression
-struct PngDecodeContext {
-  InflateStream reader;
-  HalFile* file;
-
-  // PNG image properties
-  uint32_t width;
-  uint32_t height;
-  uint8_t bitDepth;
-  uint8_t colorType;
-  uint8_t bytesPerPixel;  // after expanding sub-byte depths
-  uint32_t rawRowBytes;   // bytes per raw row (without filter byte)
-
-  // Scanline buffers
-  uint8_t* currentRow;   // current defiltered scanline
-  uint8_t* previousRow;  // previous defiltered scanline
-
-  // Chunk reading state
-  uint32_t chunkBytesRemaining;  // bytes left in current IDAT chunk
-  bool idatFinished;             // no more IDAT chunks
-
-  // File read buffer for feeding the inflate stream
-  uint8_t readBuf[2048];
-
-  // Palette for indexed color (type 3)
-  uint8_t palette[256 * 3];
-  int paletteSize;
-};
-
-// Read the next IDAT chunk header, skipping non-IDAT chunks
-// Returns true if an IDAT chunk was found
-static bool findNextIdatChunk(PngDecodeContext& ctx) {
-  while (true) {
-    uint32_t chunkLen;
-    if (!readBE32(*ctx.file, chunkLen)) return false;
-
-    uint8_t chunkType[4];
-    if (ctx.file->read(chunkType, 4) != 4) return false;
-
-    if (memcmp(chunkType, "IDAT", 4) == 0) {
-      ctx.chunkBytesRemaining = chunkLen;
-      return true;
-    }
-
-    // Skip this chunk's data + 4-byte CRC
-    // Use seek to skip efficiently
-    if (!ctx.file->seekCur(chunkLen + 4)) return false;
-
-    // If we hit IEND, there are no more chunks
-    if (memcmp(chunkType, "IEND", 4) == 0) {
-      return false;
-    }
-  }
-}
-
-// Fill callback: reads the next batch of IDAT data from the file
-static size_t pngIdatFillCallback(void* vctx, const uint8_t** data) {
-  auto* ctx = static_cast<PngDecodeContext*>(vctx);
-
-  if (ctx->idatFinished) return 0;
-
-  // Skip 4-byte CRC and find next IDAT chunk when current chunk is exhausted
-  while (ctx->chunkBytesRemaining == 0) {
-    if (!ctx->file->seekCur(4)) {  // skip 4-byte CRC of previous IDAT
-      ctx->idatFinished = true;
-      return 0;
-    }
-    if (!findNextIdatChunk(*ctx)) {
-      ctx->idatFinished = true;
-      return 0;
-    }
-  }
-
-  // Read from current IDAT chunk into the read buffer
-  size_t toRead = sizeof(ctx->readBuf);
-  if (toRead > ctx->chunkBytesRemaining) toRead = ctx->chunkBytesRemaining;
-
-  const int bytesRead = ctx->file->read(ctx->readBuf, toRead);
-  if (bytesRead <= 0) {
-    ctx->idatFinished = true;
-    return 0;
-  }
-
-  ctx->chunkBytesRemaining -= bytesRead;
-  *data = ctx->readBuf;
-  return static_cast<size_t>(bytesRead);
-}
-
-// Decode one scanline: decompress filter byte + raw bytes, then unfilter
-static bool decodeScanline(PngDecodeContext& ctx) {
-  // Decompress filter byte
-  uint8_t filterType;
-  if (!ctx.reader.read(&filterType, 1)) return false;
-
-  // Decompress raw row data into currentRow
-  if (!ctx.reader.read(ctx.currentRow, ctx.rawRowBytes)) return false;
-
-  // Apply reverse filter
-  const int bpp = ctx.bytesPerPixel;
-
-  switch (filterType) {
-    case PNG_FILTER_NONE:
-      break;
-
-    case PNG_FILTER_SUB:
-      for (uint32_t i = bpp; i < ctx.rawRowBytes; i++) {
-        ctx.currentRow[i] += ctx.currentRow[i - bpp];
-      }
-      break;
-
-    case PNG_FILTER_UP:
-      for (uint32_t i = 0; i < ctx.rawRowBytes; i++) {
-        ctx.currentRow[i] += ctx.previousRow[i];
-      }
-      break;
-
-    case PNG_FILTER_AVERAGE:
-      for (uint32_t i = 0; i < ctx.rawRowBytes; i++) {
-        uint8_t a = (i >= static_cast<uint32_t>(bpp)) ? ctx.currentRow[i - bpp] : 0;
-        uint8_t b = ctx.previousRow[i];
-        ctx.currentRow[i] += (a + b) / 2;
-      }
-      break;
-
-    case PNG_FILTER_PAETH:
-      for (uint32_t i = 0; i < ctx.rawRowBytes; i++) {
-        uint8_t a = (i >= static_cast<uint32_t>(bpp)) ? ctx.currentRow[i - bpp] : 0;
-        uint8_t b = ctx.previousRow[i];
-        uint8_t c = (i >= static_cast<uint32_t>(bpp)) ? ctx.previousRow[i - bpp] : 0;
-        ctx.currentRow[i] += paethPredictor(a, b, c);
-      }
-      break;
-
-    default:
-      LOG_ERR("PNG", "Unknown filter type: %d", filterType);
-      return false;
-  }
-
-  return true;
-}
 
 // Same weights and white backdrop as PngToFramebufferConverter and Bitmap, so a
 // cover and the same image inside a book come out the same grey. A transparent
@@ -217,12 +36,11 @@ static inline uint8_t overWhite(const uint8_t gray, const uint8_t alpha) {
 
 // Batch-convert an entire scanline to grayscale.
 // Branches once on colorType/bitDepth, then runs a tight loop for the whole row.
-static void convertScanlineToGray(const PngDecodeContext& ctx, uint8_t* grayRow) {
-  const uint8_t* src = ctx.currentRow;
+static void convertScanlineToGray(const PngDecoder& ctx, const uint8_t* src, uint8_t* grayRow) {
   const uint32_t w = ctx.width;
 
   switch (ctx.colorType) {
-    case PNG_COLOR_GRAYSCALE:
+    case PngDecoder::GRAY:
       if (ctx.bitDepth == 8) {
         memcpy(grayRow, src, w);
       } else if (ctx.bitDepth == 16) {
@@ -237,7 +55,7 @@ static void convertScanlineToGray(const PngDecodeContext& ctx, uint8_t* grayRow)
       }
       break;
 
-    case PNG_COLOR_RGB:
+    case PngDecoder::RGB:
       if (ctx.bitDepth == 8) {
         // Fast path: most common EPUB cover format
         for (uint32_t x = 0; x < w; x++) {
@@ -251,7 +69,7 @@ static void convertScanlineToGray(const PngDecodeContext& ctx, uint8_t* grayRow)
       }
       break;
 
-    case PNG_COLOR_PALETTE: {
+    case PngDecoder::PALETTE: {
       const int ppb = 8 / ctx.bitDepth;
       const uint8_t mask = (1 << ctx.bitDepth) - 1;
       const uint8_t* pal = ctx.palette;
@@ -265,7 +83,7 @@ static void convertScanlineToGray(const PngDecodeContext& ctx, uint8_t* grayRow)
       break;
     }
 
-    case PNG_COLOR_GRAYSCALE_ALPHA:
+    case PngDecoder::GRAY_ALPHA:
       if (ctx.bitDepth == 8) {
         for (uint32_t x = 0; x < w; x++) grayRow[x] = overWhite(src[x * 2], src[x * 2 + 1]);
       } else {
@@ -273,7 +91,7 @@ static void convertScanlineToGray(const PngDecodeContext& ctx, uint8_t* grayRow)
       }
       break;
 
-    case PNG_COLOR_RGBA:
+    case PngDecoder::RGBA:
       if (ctx.bitDepth == 8) {
         for (uint32_t x = 0; x < w; x++) {
           const uint8_t* p = src + x * 4;
@@ -296,193 +114,31 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(HalFile& pngFile, Print& bmpO
                                                    bool crop) {
   LOG_DBG("PNG", "Converting PNG to 2-bit BMP (target: %dx%d)", targetWidth, targetHeight);
 
-  // Verify PNG signature
-  uint8_t sig[8];
-  if (pngFile.read(sig, 8) != 8 || memcmp(sig, PNG_SIGNATURE, 8) != 0) {
-    LOG_ERR("PNG", "Invalid PNG signature");
+  // ~1.7 KB, so on the heap rather than the calling task's stack.
+  const auto decoder = makeUniqueNoThrow<PngDecoder>();
+  if (!decoder) {
+    LOG_ERR("PNG", "OOM: decoder");
     return false;
   }
-
-  uint32_t ihdrLen;
-  if (!readBE32(pngFile, ihdrLen)) return false;
-
-  uint8_t ihdrType[4];
-  if (pngFile.read(ihdrType, 4) != 4 || memcmp(ihdrType, "IHDR", 4) != 0) {
-    LOG_ERR("PNG", "Missing IHDR chunk");
-    return false;
-  }
-
-  uint32_t width, height;
-  if (!readBE32(pngFile, width) || !readBE32(pngFile, height)) return false;
-
-  uint8_t ihdrRest[5];
-  if (pngFile.read(ihdrRest, 5) != 5) return false;
-
-  uint8_t bitDepth = ihdrRest[0];
-  uint8_t colorType = ihdrRest[1];
-  uint8_t compression = ihdrRest[2];
-  uint8_t filter = ihdrRest[3];
-  uint8_t interlace = ihdrRest[4];
-
-  pngFile.seekCur(4);
-
-  LOG_DBG("PNG", "Image: %ux%u, depth=%u, color=%u, interlace=%u", width, height, bitDepth, colorType, interlace);
-
-  if (compression != 0 || filter != 0) {
-    LOG_ERR("PNG", "Unsupported compression/filter method");
-    return false;
-  }
-
-  if (interlace != 0) {
-    LOG_ERR("PNG", "Interlaced PNGs not supported");
-    return false;
-  }
-
-  // The row sizing and scanline decode below assume the PNG spec's depth for each
-  // color type: any other depth reads past the row buffer or divides by zero.
-  const bool depthOk = colorType == PNG_COLOR_GRAYSCALE
-                           ? (bitDepth == 1 || bitDepth == 2 || bitDepth == 4 || bitDepth == 8 || bitDepth == 16)
-                       : colorType == PNG_COLOR_PALETTE
-                           ? (bitDepth == 1 || bitDepth == 2 || bitDepth == 4 || bitDepth == 8)
-                           : (bitDepth == 8 || bitDepth == 16);
-  if (!depthOk) {
-    LOG_ERR("PNG", "Invalid bit depth %u for color type %u", bitDepth, colorType);
-    return false;
-  }
+  PngDecoder& ctx = *decoder;
+  if (!ctx.open(pngFile)) return false;
 
   // Safety limits
-  constexpr int MAX_IMAGE_WIDTH = 2048;
-  constexpr int MAX_IMAGE_HEIGHT = 3072;
-
-  if (width > MAX_IMAGE_WIDTH || height > MAX_IMAGE_HEIGHT || width == 0 || height == 0) {
-    LOG_ERR("PNG", "Image too large or zero (%ux%u)", width, height);
+  constexpr uint32_t MAX_IMAGE_WIDTH = 2048;
+  constexpr uint32_t MAX_IMAGE_HEIGHT = 3072;
+  const uint32_t width = ctx.width;
+  const uint32_t height = ctx.height;
+  if (width > MAX_IMAGE_WIDTH || height > MAX_IMAGE_HEIGHT) {
+    LOG_ERR("PNG", "Image too large (%ux%u)", width, height);
     return false;
   }
+  if (!ctx.begin(16384)) return false;
 
-  // Calculate bytes per pixel and raw row bytes
-  uint8_t bytesPerPixel;
-  uint32_t rawRowBytes;
-
-  switch (colorType) {
-    case PNG_COLOR_GRAYSCALE:
-      if (bitDepth == 16) {
-        bytesPerPixel = 2;
-        rawRowBytes = width * 2;
-      } else if (bitDepth == 8) {
-        bytesPerPixel = 1;
-        rawRowBytes = width;
-      } else {
-        // Sub-byte: 1, 2, or 4 bits
-        bytesPerPixel = 1;
-        rawRowBytes = (width * bitDepth + 7) / 8;
-      }
-      break;
-    case PNG_COLOR_RGB:
-      bytesPerPixel = (bitDepth == 16) ? 6 : 3;
-      rawRowBytes = width * bytesPerPixel;
-      break;
-    case PNG_COLOR_PALETTE:
-      bytesPerPixel = 1;
-      rawRowBytes = (width * bitDepth + 7) / 8;
-      break;
-    case PNG_COLOR_GRAYSCALE_ALPHA:
-      bytesPerPixel = (bitDepth == 16) ? 4 : 2;
-      rawRowBytes = width * bytesPerPixel;
-      break;
-    case PNG_COLOR_RGBA:
-      bytesPerPixel = (bitDepth == 16) ? 8 : 4;
-      rawRowBytes = width * bytesPerPixel;
-      break;
-    default:
-      LOG_ERR("PNG", "Unsupported color type: %d", colorType);
-      return false;
+  // Fold palette alpha into the palette (over white), so the scanline loop stays alpha-free.
+  // ponytail: colour-key tRNS for grey/RGB covers is still ignored.
+  for (int i = 0; i < ctx.paletteSize; i++) {
+    for (int c = 0; c < 3; c++) ctx.palette[i * 3 + c] = overWhite(ctx.palette[i * 3 + c], ctx.paletteAlpha[i]);
   }
-
-  // Validate raw row bytes won't cause memory issues
-  if (rawRowBytes > 16384) {
-    LOG_ERR("PNG", "Row too large: %u bytes", rawRowBytes);
-    return false;
-  }
-
-  // Initialize decode context. ~2.9 KB of buffers, so on the heap rather than the
-  // calling task's stack.
-  const auto ctxBuf = makeUniqueNoThrow<PngDecodeContext>();
-  if (!ctxBuf) {
-    LOG_ERR("PNG", "OOM: decode context");
-    return false;
-  }
-  PngDecodeContext& ctx = *ctxBuf;
-  ctx.file = &pngFile;
-  ctx.width = width;
-  ctx.height = height;
-  ctx.bitDepth = bitDepth;
-  ctx.colorType = colorType;
-  ctx.bytesPerPixel = bytesPerPixel;
-  ctx.rawRowBytes = rawRowBytes;
-  ctx.paletteSize = 0;
-
-  // Both scanlines in one zeroed block (the first row filters against a zero row), so
-  // the decode leaves one hole in the heap rather than several small ones.
-  auto scanlineRows = makeUniqueNoThrow<uint8_t[]>(static_cast<size_t>(rawRowBytes) * 2);
-  if (!scanlineRows) {
-    LOG_ERR("PNG", "OOM: scanline buffers (%u bytes each)", rawRowBytes);
-    return false;
-  }
-  ctx.currentRow = scanlineRows.get();
-  ctx.previousRow = ctx.currentRow + rawRowBytes;
-
-  // Scan for PLTE chunk (palette) and first IDAT chunk
-  // We need to read chunks until we find IDAT, collecting PLTE along the way
-  bool foundIdat = false;
-  while (!foundIdat) {
-    uint32_t chunkLen;
-    if (!readBE32(pngFile, chunkLen)) break;
-
-    uint8_t chunkType[4];
-    if (pngFile.read(chunkType, 4) != 4) break;
-
-    if (memcmp(chunkType, "PLTE", 4) == 0) {
-      int entries = chunkLen / 3;
-      if (entries > 256) entries = 256;
-      ctx.paletteSize = entries;
-      size_t palBytes = entries * 3;
-      pngFile.read(ctx.palette, palBytes);
-      if (chunkLen > palBytes) pngFile.seekCur(chunkLen - palBytes);
-      pngFile.seekCur(4);  // CRC
-    } else if (memcmp(chunkType, "tRNS", 4) == 0 && ctx.colorType == PNG_COLOR_PALETTE) {
-      // Fold palette alpha into the palette itself (tRNS follows PLTE), so the
-      // scanline loop stays alpha-free and no 256-byte alpha table is needed.
-      // ponytail: colour-key tRNS for grey/RGB images is still ignored.
-      const uint32_t entries = chunkLen < static_cast<uint32_t>(ctx.paletteSize) ? chunkLen : ctx.paletteSize;
-      for (uint32_t i = 0; i < entries; i++) {
-        uint8_t alpha;
-        if (pngFile.read(&alpha, 1) != 1) break;
-        for (int c = 0; c < 3; c++) ctx.palette[i * 3 + c] = overWhite(ctx.palette[i * 3 + c], alpha);
-      }
-      pngFile.seekCur(chunkLen - entries + 4);  // rest + CRC
-    } else if (memcmp(chunkType, "IDAT", 4) == 0) {
-      ctx.chunkBytesRemaining = chunkLen;
-      foundIdat = true;
-    } else if (memcmp(chunkType, "IEND", 4) == 0) {
-      break;
-    } else {
-      pngFile.seekCur(chunkLen + 4);
-    }
-  }
-
-  if (!foundIdat) {
-    LOG_ERR("PNG", "No IDAT chunk found");
-    return false;
-  }
-
-  // Initialize streaming decompressor with 32KB window for back-reference history
-  if (!ctx.reader.init(true)) {
-    LOG_ERR("PNG", "Failed to init inflate stream");
-    return false;
-  }
-  ctx.reader.setFill(pngIdatFillCallback, &ctx);
-  // PNG IDAT data is zlib-wrapped (2-byte header + trailing adler32)
-  ctx.reader.setZlibWrapped();
 
   // Calculate output dimensions (same logic as JpegToBmpConverter)
   int outWidth = width;
@@ -549,15 +205,15 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(HalFile& pngFile, Print& bmpO
   uint8_t rowsSinceYield = 0;
 
   for (uint32_t y = 0; y < height; y++) {
-    // Decode one scanline
-    if (!decodeScanline(ctx)) {
+    const uint8_t* row = ctx.nextRow();
+    if (!row) {
       LOG_ERR("PNG", "Failed to decode scanline %u", y);
       success = false;
       break;
     }
 
     // Batch-convert entire scanline to grayscale (one branch, tight loop)
-    convertScanlineToGray(ctx, grayRow);
+    convertScanlineToGray(ctx, row, grayRow);
 
     if (!needsScaling) {
       // Direct output (no scaling)
@@ -594,11 +250,6 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(HalFile& pngFile, Print& bmpO
         memset(rowCount.get(), 0, outWidth * sizeof(uint16_t));
       }
     }
-
-    // Swap current/previous row buffers
-    uint8_t* temp = ctx.previousRow;
-    ctx.previousRow = ctx.currentRow;
-    ctx.currentRow = temp;
   }
 
   if (success) {

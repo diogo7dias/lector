@@ -34,8 +34,9 @@ namespace {
 
 // The image's extension becomes the pixel-cache suffix. Bump the tag when decoded pixels change
 // so old caches go unread: t1 = display-tuned grays, t2 = JPEGDEC AC refill and dequantizer
-// precision (scripts/jpegdec_patches 0006, 0007).
-constexpr char PIXEL_CACHE_SUFFIX[] = ".t2.pxc";
+// precision (scripts/jpegdec_patches 0006, 0007), t3 = PngDecoder in place of PNGdec (same
+// pixels in the C3 sim; PNGdec's host build mis-decoded some grey rows, so no cache is trusted).
+constexpr char PIXEL_CACHE_SUFFIX[] = ".t3.pxc";
 
 std::string getCachePath(const std::string& imagePath) {
   const size_t dotPos = imagePath.rfind('.');
