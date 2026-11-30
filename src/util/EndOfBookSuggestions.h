@@ -3,6 +3,8 @@
 // Pure helpers for End-of-Book next-book matching (LibraryIndexFile fallback) and
 // action-row mapping. Free of Arduino/HalStorage so they are host-tested.
 
+#include <AsciiText.h>
+
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -53,14 +55,12 @@ inline std::string_view trimAscii(std::string_view sv) {
   return sv;
 }
 
-inline char lowerAscii(const char c) { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c; }
-
 inline bool isSameAuthor(std::string_view a, std::string_view b) {
   a = trimAscii(a);
   b = trimAscii(b);
   if (a.empty() || b.empty() || a.size() != b.size()) return false;
   for (size_t i = 0; i < a.size(); ++i) {
-    if (lowerAscii(a[i]) != lowerAscii(b[i])) return false;
+    if (asciiToLower(a[i]) != asciiToLower(b[i])) return false;
   }
   return true;
 }
@@ -81,7 +81,7 @@ inline bool endsWithWordCI(std::string_view s, std::string_view word) {
   const size_t start = s.size() - word.size();
   if (start > 0 && !isPrefixSeparator(s[start - 1])) return false;
   for (size_t i = 0; i < word.size(); ++i) {
-    if (lowerAscii(s[start + i]) != word[i]) return false;
+    if (asciiToLower(s[start + i]) != word[i]) return false;
   }
   return true;
 }
@@ -92,7 +92,7 @@ inline std::string extractSeriesPrefix(std::string_view path) {
   std::string_view stem = trimAscii(filenameStem(path));
   std::string out;
   out.reserve(stem.size());
-  for (const char c : stem) out.push_back(lowerAscii(c));
+  for (const char c : stem) out.push_back(asciiToLower(c));
 
   auto trimTail = [&]() {
     while (!out.empty() && isPrefixSeparator(out.back())) out.pop_back();
@@ -129,7 +129,7 @@ inline bool matchesFilenamePrefix(std::string_view currentPath, std::string_view
   const std::string_view rawCand = trimAscii(filenameStem(candidatePath));
   if (rawCand.size() < prefix.size()) return false;
   for (size_t i = 0; i < prefix.size(); ++i) {
-    if (lowerAscii(rawCand[i]) != prefix[i]) return false;
+    if (asciiToLower(rawCand[i]) != prefix[i]) return false;
   }
   if (rawCand.size() == prefix.size()) return true;
   const char next = rawCand[prefix.size()];
@@ -175,8 +175,8 @@ inline bool naturalLess(std::string_view a, std::string_view b) {
       }
       continue;
     }
-    const char la = lowerAscii(a[ia]);
-    const char lb = lowerAscii(b[ib]);
+    const char la = asciiToLower(a[ia]);
+    const char lb = asciiToLower(b[ib]);
     if (la != lb) return la < lb;
     ++ia;
     ++ib;

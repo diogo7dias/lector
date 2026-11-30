@@ -1,17 +1,15 @@
 #include "FootnoteExtractor.h"
 
+#include <AsciiText.h>
+
 namespace footnote_extract {
 
 namespace {
 
-char asciiLower(const char c) { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c; }
-
-bool asciiSpace(const char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\f'; }
-
 bool equalsIgnoreCase(std::string_view a, std::string_view b) {
   if (a.size() != b.size()) return false;
   for (size_t i = 0; i < a.size(); ++i) {
-    if (asciiLower(a[i]) != asciiLower(b[i])) return false;
+    if (asciiToLower(a[i]) != asciiToLower(b[i])) return false;
   }
   return true;
 }
@@ -19,9 +17,9 @@ bool equalsIgnoreCase(std::string_view a, std::string_view b) {
 bool hasTokenIgnoreCase(std::string_view list, std::string_view token) {
   size_t pos = 0;
   while (pos < list.size()) {
-    while (pos < list.size() && asciiSpace(list[pos])) ++pos;
+    while (pos < list.size() && isAsciiWhitespace(list[pos])) ++pos;
     const size_t start = pos;
-    while (pos < list.size() && !asciiSpace(list[pos])) ++pos;
+    while (pos < list.size() && !isAsciiWhitespace(list[pos])) ++pos;
     if (pos > start && equalsIgnoreCase(list.substr(start, pos - start), token)) return true;
   }
   return false;
@@ -34,31 +32,6 @@ bool isFootnoteTypeValue(std::string_view val) {
 
 bool isFootnoteRoleValue(std::string_view val) {
   return hasTokenIgnoreCase(val, "doc-footnote") || hasTokenIgnoreCase(val, "doc-endnote");
-}
-
-int hexDigit(const char c) {
-  if (c >= '0' && c <= '9') return c - '0';
-  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
-  return -1;
-}
-
-std::string percentDecode(std::string_view input) {
-  std::string out;
-  out.reserve(input.size());
-  for (size_t i = 0; i < input.size(); ++i) {
-    if (input[i] == '%' && i + 2 < input.size()) {
-      const int hi = hexDigit(input[i + 1]);
-      const int lo = hexDigit(input[i + 2]);
-      if (hi >= 0 && lo >= 0) {
-        out.push_back(static_cast<char>((hi << 4) | lo));
-        i += 2;
-        continue;
-      }
-    }
-    out.push_back(input[i]);
-  }
-  return out;
 }
 
 bool isVoidTag(std::string_view tag) {
@@ -153,7 +126,7 @@ void FootnoteTextExtractor::onTag(const HtmlTokenizer::Tag& tag) {
 void FootnoteTextExtractor::onText(const char* s, const size_t len, const bool decoded) {
   if (!decoded) {
     for (size_t i = 0; i < len && !done_; ++i) appendTextByte(s[i]);
-  } else if (len == 1 && asciiSpace(s[0])) {
+  } else if (len == 1 && isAsciiWhitespace(s[0])) {
     appendTextByte(' ');
   } else {
     appendUtf8(s, len);
@@ -189,7 +162,7 @@ void FootnoteTextExtractor::appendUtf8(const char* s, const size_t len) {
 
 void FootnoteTextExtractor::appendTextByte(const char c) {
   if (!capturing_ || done_ || skipRawDepth_ >= 0) return;
-  if (asciiSpace(c)) {
+  if (isAsciiWhitespace(c)) {
     utf8Len_ = 0;
     utf8Need_ = 0;
     if (!text_.empty() && !pendingNewline_) pendingSpace_ = true;

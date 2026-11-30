@@ -78,6 +78,8 @@ target_include_directories(crosspoint_test_common INTERFACE
   ${REPO_ROOT}/lib
   ${REPO_ROOT}/lib/Serialization
   ${REPO_ROOT}/lib/Memory
+  ${REPO_ROOT}/lib/AsciiText
+  ${REPO_ROOT}/lib/Utf8
   # Shared host stubs (Logging.h, Print.h, WString.h, SPI.h). Interface dirs come after a
   # target's own, so a suite's stubs/ copy still wins where it needs different behaviour.
   ${CMAKE_CURRENT_SOURCE_DIR}/stubs

@@ -6,6 +6,7 @@
 // Heap-allocate HtmlStreamScanner / TxtStreamScanner via makeUniqueNoThrow
 // (never on the ESP32-C3 stack). Free of Arduino/HalStorage so host-tested.
 
+#include <AsciiText.h>
 #include <Epub/HtmlTokenizer.h>
 #include <Epub/VisibleTextUtils.h>
 
@@ -34,7 +35,6 @@ struct SearchHit {
   char snippet[SNIPPET_BYTES] = {};
 };
 
-inline char lowerAscii(const char c) { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c; }
 
 inline bool isAsciiSpace(const unsigned char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; }
 
@@ -56,7 +56,7 @@ inline size_t normalizeQuery(std::string_view raw, char (&out)[MAX_QUERY_BYTES +
       continue;
     }
     if (len >= MAX_QUERY_BYTES) break;
-    out[len++] = lowerAscii(ch);
+    out[len++] = asciiToLower(ch);
     lastSpace = false;
   }
   while (len > 0 && out[len - 1] == ' ') --len;
@@ -146,13 +146,13 @@ class RingMatcher {
     drainReadyPending();
 
     if (totalEmitted_ < queryLen_) return;
-    if (lowerAscii(b) != queryLower_[queryLen_ - 1]) return;
+    if (asciiToLower(b) != queryLower_[queryLen_ - 1]) return;
 
     const uint64_t matchStart = totalEmitted_ - queryLen_;
     if (matchStart < lastHitEnd_) return;
 
     for (size_t i = 0; i < queryLen_; ++i) {
-      if (lowerAscii(ring_[(matchStart + i) % RING_SIZE]) != queryLower_[i]) return;
+      if (asciiToLower(ring_[(matchStart + i) % RING_SIZE]) != queryLower_[i]) return;
     }
 
     if (hits_.size() + pendingCount_ >= maxHits_) {

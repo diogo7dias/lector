@@ -64,8 +64,6 @@ constexpr size_t MAX_ELEMENT_CLASSES = 8;
 constexpr size_t MAX_COMPOUND_SUBSET_CLASSES = 4;
 constexpr size_t MAX_STYLE_MATCHES = 16;
 
-constexpr char asciiToLower(const char c) { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c + 32) : c; }
-
 // Case-insensitive equality on ASCII. lowercaseKeyword MUST already be
 // lowercase; CSS keywords are ASCII by spec so byte-wise tolower is safe.
 constexpr bool iequalsAscii(std::string_view value, std::string_view lowercaseKeyword) {
@@ -330,12 +328,6 @@ CssBorderSide interpretBorderShorthand(const std::string_view value) {
   return side;
 }
 
-int hexNibble(const char c) {
-  if (c >= '0' && c <= '9') return c - '0';
-  const char lower = asciiToLower(c);
-  return lower >= 'a' && lower <= 'f' ? lower - 'a' + 10 : -1;
-}
-
 // Perceived brightness (0-255) of the first color in a background value, or -1.
 int colorLuminance(const std::string_view value) {
   const auto luminance = [](const int r, const int g, const int b) { return (r * 299 + g * 587 + b * 114) / 1000; };
@@ -362,9 +354,9 @@ int colorLuminance(const std::string_view value) {
       const std::string_view hex = token.substr(1);
       int c[3] = {-1, -1, -1};
       if (hex.size() == 3 || hex.size() == 4) {
-        for (int i = 0; i < 3; ++i) c[i] = hexNibble(hex[i]) * 17;
+        for (int i = 0; i < 3; ++i) c[i] = asciiHexValue(hex[i]) * 17;
       } else if (hex.size() == 6 || hex.size() == 8) {
-        for (int i = 0; i < 3; ++i) c[i] = hexNibble(hex[2 * i]) * 16 + hexNibble(hex[2 * i + 1]);
+        for (int i = 0; i < 3; ++i) c[i] = asciiHexValue(hex[2 * i]) * 16 + asciiHexValue(hex[2 * i + 1]);
       }
       if (c[0] >= 0 && c[1] >= 0 && c[2] >= 0) result = luminance(c[0], c[1], c[2]);
       return;

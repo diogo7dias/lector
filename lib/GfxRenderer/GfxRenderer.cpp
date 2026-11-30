@@ -2097,7 +2097,7 @@ int GfxRenderer::drawScaledCodepoint(const int fontId, const uint32_t cp, const 
   if (scale256 <= 0) return 0;
   if (fontCacheManager_ && fontCacheManager_->isScanning()) {
     char utf8[5] = {};
-    utf8AppendCodepoint(utf8, cp);
+    utf8EncodeCodepoint(cp, utf8);
     fontCacheManager_->recordText(utf8, fontId, style);
     return 0;
   }
