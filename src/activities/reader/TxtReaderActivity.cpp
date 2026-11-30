@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <limits>
 
+#include "BookReaderPrefs.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "MappedInputManager.h"
@@ -175,7 +176,7 @@ void TxtReaderActivity::loop() {
         prefs_.statusBarEnabled = step.next.enabled;
         prefs_.sbPageFormat = step.next.pageFormat;
         prefsCustom_ = true;
-        writeReaderOverride(prefs_);
+        book_reader_prefs::writeOverride("TRS", txt->getCachePath(), prefs_);
         if (step.layoutChanged) {
           quietIndex_ = true;
           pagesUntilFullRefresh = 0;
