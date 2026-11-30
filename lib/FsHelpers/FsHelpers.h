@@ -104,10 +104,6 @@ inline constexpr const char* PARTIAL_SUFFIX = ".part";
 // "/books/Book.epub" -> "/books/Book.epub.part".
 std::string partialPathFor(std::string_view finalPath);
 
-// "/books/Book.epub.part" -> "/books/Book.epub". The path unchanged when it does
-// not end in the suffix.
-std::string finalPathForPartial(std::string_view partialPath);
-
 // Check for the ".part" staging extension (case-insensitive).
 bool hasPartialExtension(std::string_view fileName);
 inline bool hasPartialExtension(const String& fileName) {

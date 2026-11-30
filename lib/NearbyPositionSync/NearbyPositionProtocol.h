@@ -117,8 +117,6 @@ bool decodePacket(const uint8_t* data, size_t length, PacketView& output);
 
 /** Copies `hash` into `position`, truncating at DOCUMENT_HASH_BYTES. */
 void setDocumentHash(CompactPosition& position, const std::string& hash);
-/** Copies `anchor` into `position`, truncating at MAX_ANCHOR_BYTES. */
-void setAnchor(CompactPosition& position, const std::string& anchor);
 /** Copies `xpath` into `position`, truncating at MAX_XPATH_BYTES. */
 void setXpath(CompactPosition& position, const std::string& xpath);
 

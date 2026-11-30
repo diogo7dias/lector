@@ -20,8 +20,6 @@
 #include "util/BookProgressFile.h"
 #include "util/SortesSelection.h"
 
-std::string EpubReaderActivity::readerOverridePath() const { return readerSidecarPath(epub->getCachePath()); }
-
 void EpubReaderActivity::loadReaderPrefs() {
   const BookReaderPrefs book = loadBookReaderPrefs(epub->getCachePath(), ReaderPrefs::fromGlobal());
   prefs_ = book.prefs;

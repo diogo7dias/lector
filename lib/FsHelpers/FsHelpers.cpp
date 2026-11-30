@@ -205,11 +205,6 @@ bool hasCssExtension(std::string_view fileName) { return checkFileExtension(file
 
 std::string partialPathFor(const std::string_view finalPath) { return std::string(finalPath) + PARTIAL_SUFFIX; }
 
-std::string finalPathForPartial(const std::string_view partialPath) {
-  if (!hasPartialExtension(partialPath)) return std::string(partialPath);
-  return std::string(partialPath.substr(0, partialPath.size() - std::strlen(PARTIAL_SUFFIX)));
-}
-
 bool hasPartialExtension(const std::string_view fileName) { return checkFileExtension(fileName, PARTIAL_SUFFIX); }
 
 std::string extractFolderPath(const std::string& filePath) {

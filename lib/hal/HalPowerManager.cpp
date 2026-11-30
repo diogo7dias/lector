@@ -322,11 +322,6 @@ void HalPowerManager::startDeepSleep() const {
   freeink::PowerManager::deepSleepUntilPowerButton();
 }
 
-uint16_t HalPowerManager::getBatteryMillivolts() const {
-  static const BatteryMonitor battery;
-  return battery.readMillivolts();
-}
-
 uint16_t HalPowerManager::getBatteryPercentage() const {
   static const BatteryMonitor battery;
   const bool hasGauge = BoardConfig::ACTIVE.batteryGauge.gaugeAddr != 0;

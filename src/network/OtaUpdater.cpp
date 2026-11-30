@@ -66,30 +66,6 @@ void recordTransferMemory(const char* step) {
 #endif
 }  // namespace
 
-const char* OtaUpdater::errorName(const OtaUpdaterError error) {
-  switch (error) {
-    case OK:
-      return "OK";
-    case NO_UPDATE:
-      return "NO_UPDATE";
-    case HTTP_ERROR:
-      return "HTTP_ERROR";
-    case JSON_PARSE_ERROR:
-      return "JSON_PARSE_ERROR";
-    case UPDATE_OLDER_ERROR:
-      return "UPDATE_OLDER_ERROR";
-    case INTERNAL_UPDATE_ERROR:
-      return "INTERNAL_UPDATE_ERROR";
-    case OOM_ERROR:
-      return "OOM_ERROR";
-    case WRONG_DEVICE_ERROR:
-      return "WRONG_DEVICE_ERROR";
-    case INVALID_IMAGE_ERROR:
-      return "INVALID_IMAGE_ERROR";
-  }
-  return "?";
-}
-
 bool OtaUpdater::heapAllowsTls(const char* step) {
   lastFreeHeap = ESP.getFreeHeap();
   lastLargestBlock = ESP.getMaxAllocHeap();

@@ -202,7 +202,6 @@ class EpubReaderActivity final : public Activity, private EpubReaderState {
   void launchNearbyThemesSend();
   void applyOrientation(uint8_t orientation);
   // Per-book reader settings (#9).
-  std::string readerOverridePath() const;
   void loadReaderPrefs();
   bool writeReaderOverride(const ReaderPrefs& p) const;
   // Capture the in-book Reader Settings edit back into this book's override.

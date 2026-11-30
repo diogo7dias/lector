@@ -5,24 +5,6 @@
 
 namespace wifi_session {
 
-const char* WifiSession::stateName(const State state) {
-  switch (state) {
-    case State::AUTO_CONNECTING:
-      return "AUTO_CONNECTING";
-    case State::SCANNING:
-      return "SCANNING";
-    case State::NETWORK_LIST:
-      return "NETWORK_LIST";
-    case State::CONNECTING:
-      return "CONNECTING";
-    case State::CONNECTED:
-      return "CONNECTED";
-    case State::FAILED:
-      return "FAILED";
-  }
-  return "unknown";
-}
-
 void WifiSession::setState(const State state) {
   if (state == state_) return;
   state_ = state;

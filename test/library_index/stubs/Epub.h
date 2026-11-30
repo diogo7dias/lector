@@ -18,11 +18,6 @@ inline unsigned parses = 0;
 class Epub {
  public:
   Epub(std::string path, const std::string&) : path(std::move(path)) {}
-  bool loadMetadata(std::string& title, std::string& author) {
-    std::string unusedSeries;
-    uint16_t unusedIndex = 0;
-    return loadMetadata(title, author, unusedSeries, unusedIndex);
-  }
   bool loadMetadata(std::string& title, std::string& author, std::string& seriesOut, uint16_t& seriesIndexOut) {
     fake_epub::parses++;
     const auto it = fake_epub::metadata.find(path);
