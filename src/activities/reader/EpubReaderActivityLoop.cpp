@@ -176,28 +176,20 @@ void EpubReaderActivity::loop() {
   // to the regular Confirm handler below, which consumes it via ignoreNextConfirmRelease.
   if (atEndOfBook && endOfBookOptions.menuActive() &&
       !(ignoreNextConfirmRelease && mappedInput.wasReleased(MappedInputManager::Button::Confirm))) {
-    std::string openPath;
-    switch (endOfBookOptions.handleMenuInput(mappedInput, &openPath)) {
-      case EndOfBookOptions::Action::OpenBook:
-        activityManager.goToReader(openPath);
-        return;
+    switch (endOfBookOptions.runMenuInput(mappedInput, *this)) {
+      case EndOfBookOptions::Action::None:
+        break;
       case EndOfBookOptions::Action::SyncProgress:
         launchKOReaderSync();
         return;
       case EndOfBookOptions::Action::ViewQuotes:
         openQuotesViewer();
         return;
-      case EndOfBookOptions::Action::GoHome:
-        onGoHome();
-        return;
       case EndOfBookOptions::Action::LastPage:
         returnToLastPage();
         return;
-      case EndOfBookOptions::Action::Redraw:
-        requestUpdate();
+      default:
         return;
-      case EndOfBookOptions::Action::None:
-        break;
     }
   }
 

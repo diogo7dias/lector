@@ -113,25 +113,9 @@ void XtcReaderActivity::loop() {
   // through to the regular handlers below; page turns are absorbed by the end-of-book
   // block.
   if (atEndOfBook && endOfBookOptions.menuActive()) {
-    std::string openPath;
-    switch (endOfBookOptions.handleMenuInput(mappedInput, &openPath)) {
-      case EndOfBookOptions::Action::OpenBook:
-        activityManager.goToReader(openPath);
-        return;
-      case EndOfBookOptions::Action::GoHome:
-        onGoHome();
-        return;
-      case EndOfBookOptions::Action::LastPage:
-        returnToLastPage();
-        return;
-      case EndOfBookOptions::Action::Redraw:
-        requestUpdate();
-        return;
-      case EndOfBookOptions::Action::SyncProgress:
-      case EndOfBookOptions::Action::ViewQuotes:
-      case EndOfBookOptions::Action::None:
-        break;
-    }
+    const auto action = endOfBookOptions.runMenuInput(mappedInput, *this);
+    if (action == EndOfBookOptions::Action::LastPage) returnToLastPage();
+    if (action != EndOfBookOptions::Action::None) return;
   }
 
   // Touch on the open page, read once per loop, as in EpubReaderActivity: a tap or swipe

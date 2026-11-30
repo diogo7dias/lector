@@ -6,6 +6,7 @@
 
 #include "util/EndOfBookSuggestions.h"
 
+class Activity;
 class GfxRenderer;
 struct Rect;
 class MappedInputManager;
@@ -43,6 +44,11 @@ class EndOfBookOptions {
   // the result is OpenBook. Returns Action::None when nothing relevant was pressed;
   // callers continue their normal input path (keeping long-press Back working).
   Action handleMenuInput(const MappedInputManager& input, std::string* openPath);
+
+  // handleMenuInput plus the actions every reader runs the same way: opens the chosen
+  // book, goes Home, or redraws `reader`. Returns the action taken; the reader runs
+  // LastPage, SyncProgress and ViewQuotes itself. Any result but None consumed the input.
+  Action runMenuInput(const MappedInputManager& input, Activity& reader);
 
   // Draws the full end screen (finished summary, suggestions/actions, and button hints)
   // onto a cleared buffer.
