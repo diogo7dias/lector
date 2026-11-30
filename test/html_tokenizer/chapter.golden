@@ -1,0 +1,389 @@
+== htmlToPlainText
+Chapter 8 – The Cyrillic Challenge
+
+Chapter 8
+The Cyrillic Challenge
+
+The companion volume was barely off the press when Mrs. Thornton-Foxwell
+telephoned again. “Avery, darling, I’ve been in contact with
+a collector in Saint Petersburg. He wants the calligraphy survey
+extended to cover Cyrillic traditions — Russian, Ukrainian, Bulgarian.
+The same standard.”
+
+Avery set down his coffee. Cyrillic was an entirely new script, with its
+own letterforms and its own kerning nightmares. Several Cyrillic letters
+shared shapes with their Latin counterparts — А resembled A,
+Р resembled P, Т resembled T — but many others were
+unique. He would need to kern every pair from scratch.
+
+The Overhanging Letters
+
+The most troublesome Cyrillic letter was Г (Ge). Its shape —
+a horizontal crossbar extending rightward from a vertical stem, like a
+reversed L — created an overhang that demanded tight kerning against
+every following letter. Avery set his first test: Генерал
+Гоголь говорил о Гусарах.
+Грамота Галилея
+поразила Германию.
+
+The Ге in “Генерал” was
+critical — the crossbar of Г needed to tuck over the
+lowercase е without crushing it. Го in
+“Гоголь” demanded similar attention, as did
+Гу in “Гусарах” and Гр in
+“Грамота.” Га in
+“Галилея” rounded out the set.
+
+Т (Te) presented the same challenge as its Latin twin T. Там
+Татьяна тихо ткала
+ткань. Тепло текло из
+Тульского камина.
+Три тысячи труб
+пели в Тяньцзинь.
+Every pair — Та, Те, Ту, Тр,
+Ти, Тя — required the T-crossbar to reach over the
+following lowercase letter.
+
+Ч (Che) had a subtler overhang. Часы
+пробили четверть
+четверга. Чудо!
+Чорное море. The
+Ча, Чу, Чо pairs each had different spacing needs
+depending on the round or straight shape of the following vowel.
+
+The Diagonal Letters
+
+У (U) was the Cyrillic counterpart of the Latin Y — a letter whose
+diagonals created open space against adjacent characters. Уверенность
+Удалось укрепить.
+Ум устремился вперёд.
+The Ув, Уд, Ук, Ум pairs all
+needed tighter kerning than the default sidebearings provided.
+
+А (A) and Л (El) were equally demanding. Аудитория
+Авиатор Атлас
+Адресат. Лампа
+Ленинград Лондон
+Луна. The Ау, Ав, Ат,
+Ад pairs mirrored the Latin AV/AW/AT family. The Л (El),
+with its inverted-V left stroke, created unique spacing against
+а, е, о, у.
+
+Round and Complex Letters
+
+Р (Er) was the Cyrillic P — a letter with a bowl that overhung
+the following character. Работа
+Речи России
+Русский. The Ра,
+Ре, Ро, Ру pairs echoed the Latin Pa, Pe, Po
+challenge.
+
+Ф (Ef) was the widest Cyrillic letter — a circle bisected by a
+vertical stem. Факультет
+Фонтанка Фура.
+The Фа, Фо, Фу pairs needed generous clearance
+on both sides of the circle.
+
+Д (De) had descending serifs that complicated baseline kerning.
+Дальний День
+Дома Думать. The
+Да, Де, До, Ду pairs were unique to
+Cyrillic — no Latin letter had quite the same descending structure.
+
+Ukrainian and Bulgarian
+
+Ukrainian added its own characters. Її мати
+немає рівних.
+Європа чекає.
+Ґанок виріс
+на Ґрунті.
+The Її pair (Yi + yi) tested the double-dotted characters
+unique to Ukrainian. Єв in “Європа”
+tested the Ukrainian Ye against a following consonant. Ґа and
+Ґр in “Ґанок” and
+“Ґрунті” tested the upturn-Ge
+(Ґ), a letter unique to Ukrainian.
+
+Bulgarian Cyrillic had its own typographic traditions. Щука
+щастлива жена
+живееше в Железник.
+Юлия ютилась.
+The Щу pair tested the complex Shcha with its descender
+against a round vowel. Жа and Же tested the wide Zhe.
+Юл in “Юлия” placed the round Yu
+against the narrow El.
+
+Cyrillic with Guillemets
+
+Russian typography uses guillemets as quotation marks, just like French.
+«Говорите тише,»
+— сказала она.
+«Тихо!»
+«Всё будет
+хорошо,» —
+ответил он.
+The «Г, «Т, «В pairs — guillemet
+against the overhanging Ge, the crossbarred Te, and the round Ve —
+each needed individual spacing. On the closing side, р» and
+е» presented the same challenges as their Latin counterparts.
+
+Cyrillic Kerning Glossary
+
+Avery appended the Cyrillic pairs to his growing catalogue:
+
+Га — Галилея, газета.
+Ге — Генерал, герой.
+Го — Гоголь, город.
+Гу — Гусары, губерния.
+Гр — Грамота, граница.
+Та — Там, также, танец.
+Те — Тепло, текст, тело.
+То — Только, товар.
+Ту — Тульский, туча.
+Тр — Три, труба.
+Тя — Тяньцзинь.
+Ра — Работа, разум.
+Ре — Речи, река.
+Ро — Россия, род.
+Ру — Русский, рука.
+Ау — Аудитория.
+Ав — Авиатор.
+Ат — Атлас, атом.
+Ад — Адресат.
+Ув — Уверенность.
+Уд — Удалось.
+Ук — Укрепить.
+Ум — Ум, умник.
+Да — Дальний, дата.
+Де — День, дело.
+До — Дома, дорога.
+Ла — Лампа, лавка.
+Ле — Ленинград, лес.
+Ло — Лондон, лодка.
+Ча — Часы, чай.
+Чо — Чорное, чорт.
+Чу — Чудо, чувство.
+Фа — Факультет.
+Фо — Фонтанка.
+
+“Cyrillic has fewer kerning traps than Latin,” Avery reflected,
+“but the ones it has are severe. Г and Т dominate every
+page of Russian text, and if they’re not kerned properly, the whole
+paragraph looks like it’s falling apart.”
+
+Vera glanced at the stack of proofs — now three volumes deep —
+and smiled wearily. “At least there are no Cyrillic ligatures.”
+
+“Yet,” said Avery.
+== search "the" end offset 4951
+3 10 |Chapter 8 The Cyrillic Challenge Th|
+3 34 |illic Challenge The companion volume was|
+3 70 |was barely off the press when Mrs. Thorn|
+3 210 |sburg. He wants the calligraphy survey ex|
+3 304 |ian, Bulgarian. The same standard.” Ave|
+3 490 |red shapes with their Latin counterparts|
+3 573 |T — but many others were unique. He wou|
+3 640 |r from scratch. The Overhanging Letters T|
+3 665 |hanging Letters The most troublesome Cyri|
+3 986 |ерманию. The Ге in “Генер|
+3 1021 |as critical — the crossbar of Г needed|
+3 1059 |ed to tuck over the lowercase е without|
+3 1211 |” rounded out the set. Т (Te) presente|
+3 1238 |(Te) presented the same challenge as its|
+3 1422 |я — required the T-crossbar to reach o|
+3 1451 |r to reach over the following lowercase l|
+3 1567 |ое море. The Ча, Чу, Чо pair|
+3 1634 |ds depending on the round or straight sha|
+3 1665 |raight shape of the following vowel. The|
+3 1687 |ollowing vowel. The Diagonal Letters У (|
+3 1719 |ters У (U) was the Cyrillic counterpart|
+3 1747 |counterpart of the Latin Y — a letter|
+3 1886 |вперёд. The Ув, Уд, Ук, У|
+3 1943 |er kerning than the default sidebearings|
+3 2082 |он Луна. The Ау, Ав, Ат, А|
+3 2116 |pairs mirrored the Latin AV/AW/AT family|
+3 2143 |V/AW/AT family. The Л (El), with its inv|
+3 2270 |ers Р (Er) was the Cyrillic P — a lett|
+3 2322 |l that overhung the following character.|
+3 2375 |Русский. The Ра, Ре, Ро, Р|
+3 2407 |у pairs echoed the Latin Pa, Pe, Po chal|
+3 2451 |ge. Ф (Ef) was the widest Cyrillic lette|
+3 2543 |ка Фура. The Фа, Фо, Фу pair|
+3 2607 |n both sides of the circle. Д (De) had d|
+3 2710 |Думать. The Да, Де, До, Д|
+3 2787 |etter had quite the same descending struc|
+3 2939 |Ґрунті. The Її pair (Yi + yi) t|
+3 2968 |Yi + yi) tested the double-dotted charact|
+3 3040 |па” tested the Ukrainian Ye against|
+3 3129 |ті” tested the upturn-Ge (Ґ), a let|
+3 3287 |ютилась. The Щу pair tested the|
+3 3306 |у pair tested the complex Shcha with it|
+3 3383 |and Же tested the wide Zhe. Юл in “|
+3 3417 |ия” placed the round Yu against the|
+3 3438 |ound Yu against the narrow El. Cyrillic w|
+3 3627 |етил он. The «Г, «Т, «В pair|
+3 3668 |illemet against the overhanging Ge, the c|
+3 3688 |overhanging Ge, the crossbarred Te, and t|
+3 3712 |sbarred Te, and the round Ve — each nee|
+3 3762 |ual spacing. On the closing side, р» an|
+3 3800 |е» presented the same challenges as th|
+3 3823 |e challenges as their Latin counterparts.|
+3 3892 |Avery appended the Cyrillic pairs to his|
+3 4642 |flected, “but the ones it has are sever|
+3 4722 |an text, and if they’re not kerned prop|
+3 4751 |erned properly, the whole paragraph looks|
+3 4820 |Vera glanced at the stack of proofs — n|
+3 4897 |ly. “At least there are no Cyrillic lig|
+== search "Cyrillic" end offset 4951
+3 14 |Chapter 8 The Cyrillic Challenge The compani|
+3 251 |tended to cover Cyrillic traditions — Russia|
+3 352 |own his coffee. Cyrillic was an entirely new s|
+3 454 |tmares. Several Cyrillic letters shared shapes|
+3 686 |ost troublesome Cyrillic letter was Г (Ge). I|
+3 1723 |У (U) was the Cyrillic counterpart of the La|
+3 2274 |Р (Er) was the Cyrillic P — a letter with a|
+3 2462 |was the widest Cyrillic letter — a circle b|
+3 2750 |were unique to Cyrillic — no Latin letter h|
+3 3189 |nian. Bulgarian Cyrillic had its own typograph|
+3 3454 |the narrow El. Cyrillic with Guillemets Russi|
+3 3850 |n counterparts. Cyrillic Kerning Glossary Aver|
+3 3896 |ry appended the Cyrillic pairs to his growing|
+3 4574 |танка. “Cyrillic has fewer kerning tra|
+3 4910 |st there are no Cyrillic ligatures.” “Yet,|
+== search "—" end offset 4951
+3 271 |llic traditions — Russian, Ukrainian, B|
+3 515 |in counterparts — А resembled A, Р re|
+3 561 |Т resembled T — but many others were|
+3 724 |(Ge). Its shape — a horizontal crossbar|
+3 808 |ke a reversed L — created an overhang t|
+3 1019 |was critical — the crossbar of Г ne|
+3 1386 |ь. Every pair — Та, Те, Ту, Т|
+3 1411 |р, Ти, Тя — required the T-crossb|
+3 1759 |of the Latin Y — a letter whose diagon|
+3 2285 |the Cyrillic P — a letter with a bowl|
+3 2478 |Cyrillic letter — a circle bisected by|
+3 2759 |que to Cyrillic — no Latin letter had q|
+3 3570 |е тише,» — сказала она|
+3 3613 |хорошо,» — ответил он.|
+3 3648 |Т, «В pairs — guillemet against the|
+3 3725 |nd the round Ve — each needed individua|
+3 3941 |catalogue: Га — Галилея, га|
+3 3963 |зета. Ге — Генерал, ге|
+3 3984 |ерой. Го — Гоголь, гор|
+3 4004 |ород. Гу — Гусары, губ|
+3 4027 |рния. Гр — Грамота, гр|
+3 4050 |ница. Та — Там, также,|
+3 4074 |анец. Те — Тепло, текс|
+3 4099 |тело. То — Только, тов|
+3 4119 |овар. Ту — Тульский, т|
+3 4140 |туча. Тр — Три, труба.|
+3 4157 |руба. Тя — Тяньцзинь.|
+3 4173 |зинь. Ра — Работа, раз|
+3 4193 |азум. Ре — Речи, река.|
+3 4210 |река. Ро — Россия, род.|
+3 4228 |, род. Ру — Русский, ру|
+3 4248 |рука. Ау — Аудитория.|
+3 4264 |ория. Ав — Авиатор. Ат|
+3 4278 |атор. Ат — Атлас, атом.|
+3 4296 |атом. Ад — Адресат. Ув|
+3 4310 |есат. Ув — Уверенност|
+3 4328 |ость. Уд — Удалось. Ук|
+3 4342 |лось. Ук — Укрепить. У|
+3 4357 |пить. Ум — Ум, умник. Д|
+3 4373 |мник. Да — Дальний, да|
+3 4393 |дата. Де — День, дело.|
+3 4410 |дело. До — Дома, дорог|
+3 4429 |рога. Ла — Лампа, лавк|
+3 4448 |авка. Ле — Ленинград,|
+3 4469 |, лес. Ло — Лондон, лод|
+3 4489 |одка. Ча — Часы, чай. Ч|
+3 4505 |, чай. Чо — Чорное, чор|
+3 4524 |чорт. Чу — Чудо, чувст|
+3 4544 |ство. Фа — Факультет.|
+3 4560 |ьтет. Фо — Фонтанка. “|
+3 4840 |stack of proofs — now three volumes dee|
+3 4865 |ee volumes deep — and smiled wearily.|
+== search "А" end offset 4951
+3 517 |ounterparts — А resembled A, Р resem|
+3 1979 |rings provided. А (A) and Л (El) were|
+3 2020 |ally demanding. Аудитория Ав|
+3 2030 |дитория Авиатор Атла|
+3 2038 |Авиатор Атлас Адреса|
+3 2044 |ор Атлас Адресат. Ламп|
+3 2086 |Луна. The Ау, Ав, Ат, Ад p|
+3 2090 |на. The Ау, Ав, Ат, Ад pairs m|
+3 2094 |The Ау, Ав, Ат, Ад pairs mirrore|
+3 2098 |у, Ав, Ат, Ад pairs mirrored the|
+3 4245 |ий, рука. Ау — Аудитор|
+3 4250 |ка. Ау — Аудитория. Ав|
+3 4261 |дитория. Ав — Авиатор.|
+3 4266 |ия. Ав — Авиатор. Ат —|
+3 4275 |Авиатор. Ат — Атлас, а|
+3 4280 |ор. Ат — Атлас, атом. А|
+3 4293 |ас, атом. Ад — Адресат.|
+3 4298 |ом. Ад — Адресат. Ув —|
+== search "darling, I" end offset 4951
+3 133 |gain. “Avery, darling, I’ve been in contact|
+== search "coffee" end offset 4951
+3 344 |ry set down his coffee. Cyrillic was an enti|
+== footnote found 1 truncated 0
+Chapter 8
+The Cyrillic Challenge
+The companion volume was barely off the press when Mrs. Thornton-Foxwell telephoned again. “Avery, darling, I’ve been in contact with a collector in Saint Petersburg. He wants the calligraphy survey extended to cover Cyrillic traditions — Russian, Ukrainian, Bulgarian. The same standard.”
+Avery set down his coffee. Cyrillic was an entirely new script, with its own letterforms and its own kerning nightmares. Several Cyrillic letters shared shapes with their Latin counterparts — А resembled A, Р resembled P, Т resembled T — but many others were unique. He would need to kern every pair from scratch.
+The Overhanging Letters
+The most troublesome Cyrillic letter was Г (Ge). Its shape — a horizontal crossbar extending rightward from a vertical stem, like a reversed L — created an overhang that demanded tight kerning against every following letter. Avery set his first test: Генерал Гоголь говорил о Гусарах. Грамота Галилея поразила Германию.
+The Ге in “Генерал” was critical — the crossbar of Г needed to tuck over the lowercase е without crushing it. Го in “Гоголь” demanded similar attention, as did Гу in “Гусарах” and Гр in “Грамота.” Га in “Галилея” rounded out the set.
+Т (Te) presented the same challenge as its Latin twin T. Там Татьяна тихо ткала ткань. Тепло текло из Тульского камина. Три тысячи труб пели в Тяньцзинь. Every pair — Та, Те, Ту, Тр, Ти, Тя — required the T-crossbar to reach over the following lowercase letter.
+Ч (Che) had a subtler overhang. Часы пробили четверть четверга. Чудо! Чорное море. The Ча, Чу, Чо pairs each had different spacing needs depending on the round or straight shape of the following vowel.
+The Diagonal Letters
+У (U) was the Cyrillic counterpart of the Latin Y — a letter whose diagonals created open space against adjacent characters. Уверенность Удалось укрепить. Ум устремился вперёд. The Ув, Уд, Ук, Ум pairs all needed tighter kerning than the default sidebearings provided.
+А (A) and Л (El) were equally demanding. Аудитория Авиатор Атлас Адресат. Лампа Ленинград Лондон Луна. The Ау, Ав, Ат, Ад pairs mirrored the Latin AV/AW/AT family. The Л (El), with its inverted-V left stroke, created unique spacing against а, е, о, у.
+Round and Complex Letters
+Р (Er) was the Cyrillic P — a letter with a bowl that overhung the following character. Работа Речи России Русский. The Ра, Ре, Ро, Ру pairs echoed the Latin Pa, Pe, Po challenge.
+Ф (Ef) was the widest Cyrillic letter — a circle bisected by a vertical stem. Факультет Фонтанка Фура. The Фа, Фо, Фу pairs needed generous clearance on both sides of the circle.
+Д (De) had descending serifs that complicated baseline kerning. Дальний День Дома Думать. The Да, Де, До, Ду pairs were unique to Cyrillic — no Latin letter had quite the same descending structure.
+Ukrainian and Bulgarian
+Ukrainian added its own characters. Її мати немає рівних. Європа чекає. Ґанок виріс на Ґрунті. The Її pair (Yi + yi) tested the double-dotted characters unique to Ukrainian. Єв in “Європа” tested the Ukrainian Ye against a following consonant. Ґа and Ґр in “Ґанок” and “Ґрунті” tested the upturn-Ge (Ґ), a letter unique to Ukrainian.
+Bulgarian Cyrillic had its own typographic traditions. Щука щастлива жена живееше в Железник. Юлия ютилась. The Щу pair tested the complex Shcha with its descender against a round vowel. Жа and Же tested the wide Zhe. Юл in “Юлия” placed the round Yu against the narrow El.
+Cyrillic with Guillemets
+Russian typography uses guillemets as quotation marks, just like French. «Говорите тише,» — сказала она. «Тихо!» «Всё будет хорошо,» — ответил он. The «Г, «Т, «В pairs — guillemet against the overhanging Ge, the crossbarred Te, and the round Ve — each needed individual spacing. On the closing side, р» and е» presented the same challenges as their Latin counterparts.
+Cyrillic Kerning Glossary
+Avery appended the Cyrillic pairs to his growing catalogue:
+Га — Галилея, газета.
+Ге — Генерал, герой.
+Го — Гоголь, город.
+Гу — Гусары, губерния.
+Гр — Грамота, граница.
+Та — Там, также, танец.
+Те — Тепло, текст, тело.
+То — Только, товар.
+Ту — Тульский, туча.
+Тр — Три, труба.
+Тя — Тяньцзинь.
+Ра — Работа, разум.
+Ре — Речи, река.
+Ро — Россия, род.
+Ру — Русский, рука.
+Ау — Аудитория.
+Ав — Авиатор.
+Ат — Атлас, атом.
+Ад — Адресат.
+Ув — Уверенность.
+Уд — Удалось.
+Ук — Укрепить.
+Ум — Ум, умник.
+Да — Дальний, дата.
+Де — День, дело.
+До — Дома, дорога.
+Ла — Лампа, лавка.
+Ле — Ленинград, лес.
+Ло — Лондон, лодка.
+Ча — Часы, чай.
+Чо — Чорное, чорт.
+Чу — Чудо, чувство.
+Фа — Факультет.
+Фо — Фонтанка.
+“Cyrillic has fewer kerning traps than Latin,” Avery reflected, “but the ones it has are severe. Г and Т dominate every page of Russian text, and if they’re not kerned properly, the whole paragraph looks like it’s falling apart.”
+Vera glanced at the stack of proofs — now three volumes deep — and smiled wearily. “At least there are no Cyrillic ligatures.”
+“Yet,” said Avery.
