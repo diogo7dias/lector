@@ -308,12 +308,15 @@ def _extract_pairpos_subtable(subtable, glyph_to_cp, raw_kern, claimed_pairs, cl
             claimed_left.update(glyphs)
 
 
-def extract_kerning_fonttools(font_path, codepoints, ppem):
+def extract_kerning_fonttools(font_path, codepoints, ppem, pnum_subs=None):
     """Extract kerning pairs from a font file using fonttools.
 
     Returns dict of {(leftCp, rightCp): pixel_adjust} for the given
     codepoints.  Values are scaled from font design units to integer
     pixels at ppem.
+
+    When pnum_subs is provided, substitute glyph names are also included
+    in the lookup so kern pairs referencing proportional alternates are found.
     """
     from fontTools.ttLib import TTFont
 
@@ -328,6 +331,8 @@ def extract_kerning_fonttools(font_path, codepoints, ppem):
         gname = cmap.get(cp)
         if gname:
             glyph_to_cps.setdefault(gname, []).append(cp)
+            if pnum_subs and gname in pnum_subs:
+                glyph_to_cps.setdefault(pnum_subs[gname], []).append(cp)
     # Flat dict for membership checks and subtable extraction (uses keys only)
     glyph_to_cp = glyph_to_cps
 

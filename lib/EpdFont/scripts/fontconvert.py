@@ -2,9 +2,7 @@
 import zlib
 import sys
 import re
-import math
 import argparse
-from collections import namedtuple
 
 # Force UTF-8 stdout so that `python fontconvert.py … > foo.h` on Windows
 # (default cp1252) doesn't emit UTF-16 LE / replacement chars in the generated
@@ -30,7 +28,8 @@ args = parser.parse_args()
 import freetype
 from fontTools.ttLib import TTFont
 
-GlyphProps = namedtuple("GlyphProps", ["width", "height", "advance_x", "left", "top", "data_length", "data_offset", "code_point"])
+from fontconvert_sdcard import (GlyphProps, STANDARD_LIGATURE_MAP, derive_kern_classes,
+                                extract_kerning_fonttools, fp4_from_ft16_16, norm_ceil, norm_floor)
 
 font_stack = [freetype.Face(f) for f in args.fontstack]
 is2Bit = args.is2Bit
@@ -140,39 +139,6 @@ intervals = [
 add_ints = []
 if args.additional_intervals:
     add_ints = [tuple([int(n, base=0) for n in i.split(",")]) for i in args.additional_intervals]
-
-def norm_floor(val):
-    return int(math.floor(val / (1 << 6)))
-
-def norm_ceil(val):
-    return int(math.ceil(val / (1 << 6)))
-
-# Fixed-point (fp4) output conventions (must match EpdFontData.h / fp4 namespace):
-#
-#   advanceX    12.4 unsigned fixed-point (uint16_t).
-#               12 integer bits, 4 fractional bits = 1/16-pixel resolution.
-#               Encoded from FreeType's 16.16 linearHoriAdvance.
-#
-#   kernMatrix  4.4 signed fixed-point (int8_t).
-#               4 integer bits, 4 fractional bits = 1/16-pixel resolution.
-#               Range: -8.0 to +7.9375 pixels.
-#               Encoded from font design-unit kerning values.
-#
-# Both share 4 fractional bits so the renderer can add them directly into a
-# single int32_t accumulator and defer rounding until pixel placement.
-
-def fp4_from_ft16_16(val):
-    """Convert FreeType 16.16 fixed-point to 12.4 fixed-point with rounding."""
-    return (val + (1 << 11)) >> 12
-
-def fp4_from_design_units(du, scale):
-    """Convert a font design-unit value to 4.4 fixed-point, clamped to int8_t.
-
-    Multiplies by scale (ppem / units_per_em) and shifts into 4 fractional
-    bits.  The result is rounded to nearest and clamped to [-128, 127].
-    """
-    raw = round(du * scale * 16)
-    return max(-128, min(127, raw))
 
 def chunks(l, n):
     for i in range(0, len(l), n):
@@ -412,130 +378,6 @@ face_idx_cps = {}
 for cp, fi in cp_to_face_idx.items():
     face_idx_cps.setdefault(fi, set()).add(cp)
 
-def _extract_pairpos_subtable(subtable, glyph_to_cp, raw_kern, claimed_pairs, claimed_left):
-    """Extract kerning from a PairPos subtable (Format 1 or 2).
-
-    Within one lookup, a pair takes its value from the first subtable that
-    matches it. claimed_pairs and claimed_left record the pairs matched by
-    earlier subtables of the same lookup: a Format 1 subtable matches only
-    its listed pairs, a Format 2 subtable every pair whose left glyph is in
-    its coverage.
-    """
-    if subtable.Format == 1:
-        # Individual pairs
-        for i, coverage_glyph in enumerate(subtable.Coverage.glyphs):
-            if coverage_glyph not in glyph_to_cp or coverage_glyph in claimed_left:
-                continue
-            pair_set = subtable.PairSet[i]
-            for pvr in pair_set.PairValueRecord:
-                if pvr.SecondGlyph not in glyph_to_cp:
-                    continue
-                key = (coverage_glyph, pvr.SecondGlyph)
-                if key in claimed_pairs:
-                    continue
-                claimed_pairs.add(key)
-                xa = 0
-                if hasattr(pvr, 'Value1') and pvr.Value1:
-                    xa = getattr(pvr.Value1, 'XAdvance', 0) or 0
-                if xa != 0:
-                    raw_kern[key] = raw_kern.get(key, 0) + xa
-    elif subtable.Format == 2:
-        # Class-based pairs
-        class_def1 = subtable.ClassDef1.classDefs if subtable.ClassDef1 else {}
-        class_def2 = subtable.ClassDef2.classDefs if subtable.ClassDef2 else {}
-        coverage_set = set(subtable.Coverage.glyphs)
-        for left_glyph in glyph_to_cp:
-            if left_glyph not in coverage_set or left_glyph in claimed_left:
-                continue
-            claimed_left.add(left_glyph)
-            c1 = class_def1.get(left_glyph, 0)
-            if c1 >= len(subtable.Class1Record):
-                continue
-            class1_rec = subtable.Class1Record[c1]
-            for right_glyph in glyph_to_cp:
-                c2 = class_def2.get(right_glyph, 0)
-                if c2 >= len(class1_rec.Class2Record):
-                    continue
-                c2_rec = class1_rec.Class2Record[c2]
-                xa = 0
-                if hasattr(c2_rec, 'Value1') and c2_rec.Value1:
-                    xa = getattr(c2_rec.Value1, 'XAdvance', 0) or 0
-                key = (left_glyph, right_glyph)
-                if xa != 0 and key not in claimed_pairs:
-                    raw_kern[key] = raw_kern.get(key, 0) + xa
-
-def extract_kerning_fonttools(font_path, codepoints, ppem, pnum_subs=None):
-    """Extract kerning pairs from a font file using fonttools.
-
-    Returns dict of {(leftCp, rightCp): pixel_adjust} for the given
-    codepoints.  Values are scaled from font design units to integer
-    pixels at ppem.
-
-    When pnum_subs is provided, substitute glyph names are also included
-    in the lookup so kern pairs referencing proportional alternates are found.
-    """
-    font = TTFont(font_path)
-    units_per_em = font['head'].unitsPerEm
-    cmap = font.getBestCmap() or {}
-
-    # Build glyph_name -> codepoint map (only for requested codepoints).
-    # When pnum is active, include both the original and substitute glyph
-    # names so kern pairs referencing either are captured.
-    glyph_to_cp = {}
-    for cp in codepoints:
-        gname = cmap.get(cp)
-        if gname:
-            glyph_to_cp[gname] = cp
-            if pnum_subs and gname in pnum_subs:
-                glyph_to_cp[pnum_subs[gname]] = cp
-
-    # Collect raw kerning values in font design units
-    raw_kern = {}  # (left_glyph_name, right_glyph_name) -> design_units
-
-    # 1. Legacy kern table, used only when GPOS has no 'kern' feature. Fonts
-    # that ship both repeat pairs in each, so adding the two double-kerns them.
-    gpos_has_kern = ('GPOS' in font and font['GPOS'].table.FeatureList is not None and
-                     any(fr.FeatureTag == 'kern' for fr in font['GPOS'].table.FeatureList.FeatureRecord))
-    if 'kern' in font and not gpos_has_kern:
-        for subtable in font['kern'].kernTables:
-            if hasattr(subtable, 'kernTable'):
-                for (lg, rg), val in subtable.kernTable.items():
-                    if lg in glyph_to_cp and rg in glyph_to_cp:
-                        raw_kern[(lg, rg)] = raw_kern.get((lg, rg), 0) + val
-
-    # 2. GPOS 'kern' feature
-    if 'GPOS' in font:
-        gpos = font['GPOS'].table
-        kern_lookup_indices = set()
-        if gpos.FeatureList:
-            for fr in gpos.FeatureList.FeatureRecord:
-                if fr.FeatureTag == 'kern':
-                    kern_lookup_indices.update(fr.Feature.LookupListIndex)
-        for li in kern_lookup_indices:
-            lookup = gpos.LookupList.Lookup[li]
-            claimed_pairs, claimed_left = set(), set()
-            for st in lookup.SubTable:
-                actual = st
-                # Unwrap Extension (lookup type 9) wrappers
-                if lookup.LookupType == 9 and hasattr(st, 'ExtSubTable'):
-                    actual = st.ExtSubTable
-                if hasattr(actual, 'Format'):
-                    _extract_pairpos_subtable(actual, glyph_to_cp, raw_kern,
-                                              claimed_pairs, claimed_left)
-
-    font.close()
-
-    # Scale design-unit kerning values to 4.4 fixed-point pixels.
-    scale = ppem / units_per_em
-    result = {}  # (leftCp, rightCp) -> 4.4 fixed-point adjust
-    for (lg, rg), du in raw_kern.items():
-        lcp = glyph_to_cp[lg]
-        rcp = glyph_to_cp[rg]
-        adjust = fp4_from_design_units(du, scale)
-        if adjust != 0:
-            result[(lcp, rcp)] = adjust
-    return result
-
 # The ppem used by the glyph rasterization above:
 #   face.set_char_size(size << 6, size << 6, args.dpi, args.dpi)
 # means size_pt at args.dpi DPI -> ppem = size * dpi / 72 (dpi defaults to 150)
@@ -550,60 +392,9 @@ for face_idx, cps in face_idx_cps.items():
 print(f"kerning: {len(kern_map)} pairs extracted", file=sys.stderr)
 
 # --- Derive class-based kerning from pairs ---
-kern_left_classes = []   # list of (codepoint, classId)
-kern_right_classes = []  # list of (codepoint, classId)
-kern_matrix = []         # flat list of int8_t values
-kern_left_class_count = 0
-kern_right_class_count = 0
-
+(kern_left_classes, kern_right_classes, kern_matrix,
+ kern_left_class_count, kern_right_class_count) = derive_kern_classes(kern_map)
 if kern_map:
-    all_left_cps = {lcp for lcp, _ in kern_map}
-    all_right_cps = {rcp for _, rcp in kern_map}
-
-    sorted_right_cps = sorted(all_right_cps)
-    sorted_left_cps = sorted(all_left_cps)
-
-    # Group left codepoints by identical adjustment row
-    left_profile_to_class = {}
-    left_class_map = {}
-    left_class_id = 1
-    for lcp in sorted(all_left_cps):
-        row = tuple(kern_map.get((lcp, rcp), 0) for rcp in sorted_right_cps)
-        if row not in left_profile_to_class:
-            left_profile_to_class[row] = left_class_id
-            left_class_id += 1
-        left_class_map[lcp] = left_profile_to_class[row]
-
-    # Group right codepoints by identical adjustment column
-    right_profile_to_class = {}
-    right_class_map = {}
-    right_class_id = 1
-    for rcp in sorted(all_right_cps):
-        col = tuple(kern_map.get((lcp, rcp), 0) for lcp in sorted_left_cps)
-        if col not in right_profile_to_class:
-            right_profile_to_class[col] = right_class_id
-            right_class_id += 1
-        right_class_map[rcp] = right_profile_to_class[col]
-
-    kern_left_class_count = left_class_id - 1
-    kern_right_class_count = right_class_id - 1
-
-    if kern_left_class_count > 255 or kern_right_class_count > 255:
-        print(f"WARNING: kerning class count exceeds uint8_t range "
-              f"(left={kern_left_class_count}, right={kern_right_class_count})",
-              file=sys.stderr)
-
-    # Build the class x class matrix
-    kern_matrix = [0] * (kern_left_class_count * kern_right_class_count)
-    for (lcp, rcp), adjust in kern_map.items():
-        lc = left_class_map[lcp] - 1
-        rc = right_class_map[rcp] - 1
-        kern_matrix[lc * kern_right_class_count + rc] = adjust
-
-    # Build sorted class entry lists
-    kern_left_classes = sorted(left_class_map.items())
-    kern_right_classes = sorted(right_class_map.items())
-
     matrix_size = kern_left_class_count * kern_right_class_count
     entries_size = (len(kern_left_classes) + len(kern_right_classes)) * 3
     print(f"kerning: {kern_left_class_count} left classes, {kern_right_class_count} right classes, "
@@ -620,16 +411,6 @@ all_codepoints_set = set(all_codepoints)
 
 # Standard Unicode ligature codepoints for known input sequences.
 # Used as a fallback when the GSUB substitute glyph has no cmap entry.
-STANDARD_LIGATURE_MAP = {
-    (0x66, 0x66):       0xFB00,  # ff
-    (0x66, 0x69):       0xFB01,  # fi
-    (0x66, 0x6C):       0xFB02,  # fl
-    (0x66, 0x66, 0x69): 0xFB03,  # ffi
-    (0x66, 0x66, 0x6C): 0xFB04,  # ffl
-    (0x17F, 0x74):      0xFB05,  # long-s + t
-    (0x73, 0x74):       0xFB06,  # st
-}
-
 def extract_ligatures_fonttools(font_path, codepoints):
     """Extract ligature substitution pairs from a font file using fonttools.
 
