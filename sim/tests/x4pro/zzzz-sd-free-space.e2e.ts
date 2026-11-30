@@ -52,7 +52,9 @@ test('light panel free space rises after Clear Reading Cache', async ({ app, scr
     return r.kb;
   };
 
-  // Open a book so the reading cache holds something to clear.
+  // Open a book so the reading cache holds something to clear. Home's first row is whatever
+  // an earlier suite read last (Markdown or TXT after zzz-markdown-reader); EPUB, Markdown and TXT
+  // caches all sit in /.crosspoint, so any of the three readers will do.
   if ((await ink(0, 230, 480, 60)) > 500) {
     await tap(240, 259); // Home's first row
   } else {
@@ -60,7 +62,7 @@ test('light panel free space rises after Clear Reading Cache', async ({ app, scr
     await expect(activity).toHaveText('FileBrowser', { timeout: 30_000 });
     await tap(150, 248); // test_jpeg_images.epub
   }
-  await expect(activity).toHaveText('EpubReader', { timeout: 60_000 });
+  await expect(activity).toHaveText(/^(Epub|Markdown|Txt)Reader$/, { timeout: 60_000 });
   await settle();
   await goHome();
   const withCache = await freshAfter(await lastStamp());
