@@ -28,9 +28,12 @@ test('Quick Lock ignores input until its own gesture fires again', async ({ app,
   await expect(frames).not.toHaveText(before ?? '', { timeout: 30_000 });
   await expect(busy).toHaveText('no', { timeout: 30_000 });
   const locked = await frames.textContent();
-  // The Locked badge, in the top right corner.
+  // The Locked badge in the top right corner includes the unlock hint ("Locked · Press Home"),
+  // so its solid black band extends well left of x=400.
   const badge = await (await fetch(`${app.baseUrl}/ink/400/10/70/25`)).json();
   expect(badge.ink / badge.area).toBeGreaterThan(0.4);
+  const badgeHint = await (await fetch(`${app.baseUrl}/ink/345/10/55/25`)).json();
+  expect(badgeHint.ink / badgeHint.area).toBeGreaterThan(0.4);
 
   await tapOnce(100, 368);
   await screen.getByRole('button', { name: 'Up' }).click();
@@ -53,4 +56,60 @@ test('Quick Lock ignores input until its own gesture fires again', async ({ app,
   await expect(busy).toHaveText('no', { timeout: 30_000 });
   await home.click();
   await expect(activity).toHaveText('Home', { timeout: 30_000 });
+});
+
+// Built-in Power + Up chord works with no button binding setup, shows the unlock hint on the
+// badge, blocks touch and keys while locked, unlocks with the same chord, and still allows
+// Power-hold sleep and wake while locked.
+test('Power + Up chord locks and unlocks without setup and still sleeps normally', async ({ app, screen }) => {
+  await app.open('/');
+  const activity = screen.getByTestId('activity');
+  const frames = screen.getByTestId('frames');
+  const busy = screen.getByTestId('busy');
+  const asleep = screen.getByTestId('asleep');
+  const panel = screen.getByRole('img', { name: 'Device screen' });
+  await expect(activity).toHaveText('Home', { timeout: 120_000 });
+
+  const chord = async () => {
+    const response = await fetch(`${app.baseUrl}/chord/power/up`, { method: 'POST' });
+    expect(response.ok).toBe(true);
+    await expect(busy).toHaveText('no', { timeout: 30_000 });
+  };
+
+  const before = await frames.textContent();
+  await chord();
+  await expect(frames).not.toHaveText(before ?? '', { timeout: 30_000 });
+  const locked = await frames.textContent();
+
+  // "Locked · Power + Up" fills the top-right badge region.
+  const badge = await (await fetch(`${app.baseUrl}/ink/350/10/120/25`)).json();
+  expect(badge.ink / badge.area).toBeGreaterThan(0.4);
+
+  // Touch and keys are ignored with zero repaints.
+  await panel.tap({ position: { x: 240, y: 729 } });
+  await screen.getByRole('button', { name: 'Down' }).click();
+  await expect(busy).toHaveText('no', { timeout: 30_000 });
+  await expect(frames, 'nothing repaints while locked').toHaveText(locked ?? '');
+
+  // Same chord unlocks; input answers again.
+  await chord();
+  await expect(frames).not.toHaveText(locked ?? '', { timeout: 30_000 });
+  const unlocked = await frames.textContent();
+  await screen.getByRole('button', { name: 'Down' }).click();
+  await expect(busy).toHaveText('no', { timeout: 30_000 });
+  await expect(frames, 'input answers after chord unlock').not.toHaveText(unlocked ?? '', { timeout: 30_000 });
+
+  // Power hold while locked must still sleep and wake cleanly.
+  await chord();
+  await expect(frames).not.toHaveText(unlocked ?? '', { timeout: 30_000 });
+  await screen.getByRole('button', { name: 'Power' }).click();
+  await expect(activity).toHaveText('Sleep', { timeout: 30_000 });
+  await expect(asleep).toHaveText('yes', { timeout: 60_000 });
+  await screen.getByRole('button', { name: 'Power' }).click();
+  await expect(asleep).toHaveText('no', { timeout: 120_000 });
+  await expect(activity).not.toHaveText('Sleep', { timeout: 60_000 });
+  if ((await activity.textContent()) !== 'Home') {
+    await screen.getByRole('button', { name: 'Home' }).click();
+    await expect(activity).toHaveText('Home', { timeout: 30_000 });
+  }
 });

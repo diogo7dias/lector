@@ -161,6 +161,10 @@ class Device:
             time.sleep(0.08)
             self.sim.press(key, hold=0.08)
 
+    def chord(self, first, second, hold=0.15):
+        with self.lock:
+            self.sim.chord(first, second, hold=hold)
+
     def reboot(self):
         with self.lock:
             self.sim.reboot()
@@ -236,6 +240,8 @@ def handler(device):
                 device.press(parts[1], int(parse_qs(query).get("ms", ["150"])[0]) / 1000)
             elif parts[0] == "double" and len(parts) == 2 and parts[1] in KEYS:
                 device.double(parts[1])
+            elif parts[0] == "chord" and len(parts) == 3 and parts[1] in KEYS and parts[2] in KEYS:
+                device.chord(parts[1], parts[2], int(parse_qs(query).get("ms", ["150"])[0]) / 1000)
             elif parts == ["reboot"]:
                 device.reboot()
             else:

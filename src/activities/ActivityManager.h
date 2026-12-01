@@ -15,6 +15,7 @@
 #include "MappedInputManager.h"
 #include "MenuReturn.h"
 #include "components/LightPanel.h"
+#include "util/QuickLockUnlock.h"
 #include "util/ScreenshotInfo.h"
 
 class Activity;    // forward declaration
@@ -62,6 +63,7 @@ class ActivityManager {
   // render left in the framebuffer instead of replacing it.
   LightPanel lightPanel;
   std::atomic<bool> quickLocked{false};
+  std::atomic<uint32_t> quickLockHintPacked{quick_lock::UnlockHint::chord().pack()};
   void paintQuickLockBadge();
   std::function<void()> onSleep_;
 
@@ -201,11 +203,12 @@ class ActivityManager {
   // can put the device to sleep.
   bool isBookContext() const;
   bool runBoundAction(uint8_t function);
-  // Quick Lock: the screen stays up and ignores all input, only the bound gesture releases
-  // it. Lives in memory, so any sleep ends it. Refused while the screen has work its loop
-  // must keep running (a transfer) or the light panel is up.
+  // Quick Lock: the screen stays up and ignores all input until the built-in Power + Up
+  // chord or a bound Quick Lock gesture releases it. Lives in memory, so any sleep ends it.
+  // Refused while the screen has work its loop must keep running (a transfer) or the light
+  // panel is up.
   bool isQuickLocked() const { return quickLocked; }
-  void toggleQuickLock();
+  void toggleQuickLock(quick_lock::UnlockHint hint = quick_lock::UnlockHint::chord());
   bool skipLoopDelay() const;
   ScreenshotInfo getScreenshotInfo() const;
 

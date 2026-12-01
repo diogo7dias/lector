@@ -250,21 +250,32 @@ class LectorSim:
             self.wait_frames(before + 1, timeout=15)
             self.wait_idle()
 
-    def _press(self, button, hold):
+    def _set_button(self, button, down):
         if button == "home":
-            self.q.set("/machine/touch", "home", True)
-            time.sleep(hold)
-            self.q.set("/machine/touch", "home", False)
+            self.q.set("/machine/touch", "home", down)
         elif button in self.b.get("ladder", {}):
             ch, raw = self.b["ladder"][button]
-            self.q.set("/machine/saradc", f"ch{ch}", raw)
-            time.sleep(hold)
-            self.q.set("/machine/saradc", f"ch{ch}", IDLE_RAW)
+            self.q.set("/machine/saradc", f"ch{ch}", raw if down else IDLE_RAW)
         else:
             pin = self.b["power"] if button == "power" else self.b["keys"][button]
-            self._hold(pin, True)
-            time.sleep(hold)
-            self._hold(pin, False)
+            self._hold(pin, down)
+
+    def _press(self, button, hold):
+        self._set_button(button, True)
+        time.sleep(hold)
+        self._set_button(button, False)
+
+    def chord(self, first, second, hold=0.15, settle=True):
+        """Hold two independent buttons together, then release both."""
+        before = self.frames()
+        self._set_button(first, True)
+        self._set_button(second, True)
+        time.sleep(hold)
+        self._set_button(second, False)
+        self._set_button(first, False)
+        if settle:
+            self.wait_frames(before + 1, timeout=15)
+            self.wait_idle()
 
     def _finger(self, x, y):
         # The GT911 sits portrait under the landscape panel (swapXY + flipY in BoardConfig.h):

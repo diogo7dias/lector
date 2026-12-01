@@ -593,18 +593,21 @@ bool ActivityManager::handleForcedRefresh() { return currentActivity && currentA
 
 bool ActivityManager::isBookContext() const { return currentActivity && currentActivity->isBookContext(); }
 
-void ActivityManager::toggleQuickLock() {
+void ActivityManager::toggleQuickLock(const quick_lock::UnlockHint hint) {
   if (!quickLocked &&
       (!currentActivity || lightPanel.isActive() || pendingAction != PendingAction::None || preventAutoSleep())) {
     LOG_INF("ACT", "Quick Lock refused");
     return;
+  }
+  if (!quickLocked) {
+    quickLockHintPacked.store(hint.pack());
   }
   quickLocked = !quickLocked;
   LOG_INF("ACT", "Quick Lock %s", quickLocked ? "on" : "off");
   // Whatever is held now belongs to the gesture that fired this, not to the screen.
   mappedInput.suppressHeldButtonRelease();
   mappedInput.spendTouchContact();
-  if (!quickLocked) currentActivity->onRevealed();
+  if (!quickLocked && currentActivity) currentActivity->onRevealed();
   requestUpdate(/*immediate=*/true);
 }
 
@@ -612,14 +615,43 @@ void ActivityManager::toggleQuickLock() {
 // changing, so the screen does not render again until the lock ends.
 void ActivityManager::paintQuickLockBadge() {
   constexpr int padding = 6;
-  const char* text = tr(STR_LOCKED);
+  const auto hint = quick_lock::UnlockHint::unpack(quickLockHintPacked.load());
+  const auto buttonLabel = [](const uint8_t button) -> const char* {
+    switch (button) {
+      case CrossPointSettings::BOUND_BTN_LEFT:
+        return tr(STR_BTN_SHORT_LEFT);
+      case CrossPointSettings::BOUND_BTN_RIGHT:
+        return tr(STR_BTN_SHORT_RIGHT);
+      case CrossPointSettings::BOUND_BTN_HOME:
+        return tr(STR_BTN_SHORT_HOME);
+      case CrossPointSettings::BOUND_BTN_POWER:
+        return tr(STR_BTN_SHORT_POWER);
+      default:
+        return nullptr;
+    }
+  };
+  char text[64];
+  quick_lock::formatBadge(text, sizeof(text), hint, tr(STR_LOCKED), tr(STR_LOCKED_CHORD), tr(STR_LOCKED_SINGLE_FORMAT),
+                          tr(STR_LOCKED_DOUBLE_FORMAT), tr(STR_LOCKED_HOLD_FORMAT), buttonLabel(hint.button));
+
   int top, right, bottom, left;
   renderer.getOrientedViewableTRBL(&top, &right, &bottom, &left);
-  const int width = renderer.getTextWidth(UI_10_FONT_ID, text) + padding * 2;
+  const int availWidth = std::max(0, renderer.getScreenWidth() - left - right);
   const int height = renderer.getLineHeight(UI_10_FONT_ID) + padding;
-  const int x = renderer.getScreenWidth() - right - width;
-  renderer.fillRect(x, top, width, height);
-  renderer.drawText(UI_10_FONT_ID, x + padding, top + padding / 2, text, /*black=*/false);
+  std::string truncated;
+  const char* shown = text;
+  int width = renderer.getTextWidth(UI_10_FONT_ID, shown) + padding * 2;
+  if (width > availWidth && availWidth > padding * 2) {
+    truncated = renderer.truncatedText(UI_10_FONT_ID, text, availWidth - padding * 2);
+    shown = truncated.c_str();
+    width = std::min(availWidth, renderer.getTextWidth(UI_10_FONT_ID, shown) + padding * 2);
+  }
+  const int x = std::max(left, renderer.getScreenWidth() - right - width);
+  // 1 px white separation on exposed edges keeps the badge distinct over dark illustrations.
+  if (x > left) renderer.fillRect(x - 1, top, 1, height + 1, false);
+  renderer.fillRect(x, top + height, width, 1, false);
+  renderer.fillRect(x, top, width, height, true);
+  renderer.drawText(UI_10_FONT_ID, x + padding, top + padding / 2, shown, /*black=*/false);
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);
 }
 

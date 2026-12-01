@@ -76,6 +76,8 @@ struct Binding {
 struct Fired {
   bool valid = false;
   uint8_t function = LP_MENU_DISABLED;
+  // Matches CrossPointSettings::BOUND_GESTURE: 0 Single, 1 Double, 2 Hold.
+  uint8_t gesture = 0;
   // The binding is what this key already did, so the caller replays the raw edge it was
   // holding back instead of dispatching; see Native.
   bool replayRawEdge = false;
@@ -181,15 +183,19 @@ class Router {
 
   Fired resolve(const int key, const button_gestures::Event event) const {
     uint8_t function = LP_MENU_DISABLED;
+    uint8_t gesture = 0;
     switch (event) {
       case button_gestures::Event::Single:
         function = bindings_[key].single;
+        gesture = 0;
         break;
       case button_gestures::Event::Double:
         function = bindings_[key].doubleClick;
+        gesture = 1;
         break;
       case button_gestures::Event::Hold:
         function = bindings_[key].hold;
+        gesture = 2;
         break;
       case button_gestures::Event::None:
       default:
@@ -199,6 +205,7 @@ class Router {
     Fired fired;
     fired.valid = true;
     fired.function = function;
+    fired.gesture = gesture;
     fired.replayRawEdge =
         event == button_gestures::Event::Hold ? isNativeHold(key, function) : isNativeClick(key, function);
     return fired;

@@ -39,6 +39,7 @@ TEST(ButtonRouter, ASingleClickNamesTheActionBoundToIt) {
   const auto fired = click(router, LEFT, now);
   EXPECT_TRUE(fired.valid);
   EXPECT_EQ(fired.function, LP_MENU_PAGE_PREV);
+  EXPECT_EQ(fired.gesture, 0);
 }
 
 TEST(ButtonRouter, WithNothingOnTheDoubleTheSingleFiresOnRelease) {
@@ -74,6 +75,7 @@ TEST(ButtonRouter, ASecondPressInsideTheWindowNamesTheDoubleAction) {
   const auto fired = router.onPress(LEFT, now);
   EXPECT_TRUE(fired.valid);
   EXPECT_EQ(fired.function, LP_MENU_LIGHT_PANEL);
+  EXPECT_EQ(fired.gesture, 1);
 }
 
 TEST(ButtonRouter, AHoldFiresWhileTheKeyIsStillDown) {
@@ -85,6 +87,7 @@ TEST(ButtonRouter, AHoldFiresWhileTheKeyIsStillDown) {
   const auto fired = router.tick(LEFT, now);
   EXPECT_TRUE(fired.valid);
   EXPECT_EQ(fired.function, LP_MENU_SLEEP);
+  EXPECT_EQ(fired.gesture, 2);
 }
 
 TEST(ButtonRouter, AKeyThatReportsItsOwnLongPressNamesTheHoldDirectly) {
@@ -95,6 +98,7 @@ TEST(ButtonRouter, AKeyThatReportsItsOwnLongPressNamesTheHoldDirectly) {
   const auto fired = router.fireHold(LEFT);
   EXPECT_TRUE(fired.valid);
   EXPECT_EQ(fired.function, LP_MENU_SLEEP);
+  EXPECT_EQ(fired.gesture, 2);
 }
 
 TEST(ButtonRouter, FiringTheHoldDropsAGestureStillInFlight) {
