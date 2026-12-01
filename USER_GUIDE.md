@@ -259,16 +259,23 @@ not the folders Lector keeps for itself (`/sleep`, `/fonts` and the like) or hid
 Open the **Quick Panel** while in Library to change **Sort** (**Title**, **Author**, **Recently
 Added** or **Last Read**), **Filter** (**All**, **Reading**, **Unread** or **Read**), and **View**
 (**List** default, or **Grid**: 3x3 covers on X4 Pro, 2x3 on X3/X4). Use the
-**Books | Authors | Series** switcher at the bottom of Library (tap a tab on touch devices, or press
-**Left** / **Right** from the top row or an Authors/Series list on button-only devices) to browse by
-author or by EPUB series (`calibre:series` / `series_index` and EPUB3 `belongs-to-collection` /
-`group-position`), sorted in reading order with `#N` numbers. When finishing a book in a series, the
-end-of-book screen suggests the next book in the series first. Hold
-**Confirm** on a book (on the X4 Pro, press and hold the row) for **Book Info** (EPUB only),
-**Mark Read** or **Mark Unread**, and **Delete**.
+**Books | Authors | Series | Shelves** switcher at the bottom of Library (tap a tab on touch
+devices, or press **Left** / **Right** from the top row or a group list on button-only devices) to
+browse by author, by EPUB series (`calibre:series` / `series_index` and EPUB3
+`belongs-to-collection` / `group-position`, sorted in reading order with `#N` numbers), or by your
+own **Shelves** (including the built-in **Favourites** collection and any named collections you
+create via **New Collection**). When finishing a book in a series, the end-of-book screen suggests
+the next book in the series first. Hold **Confirm** on a book (on the X4 Pro, press and hold the
+row) for **Book Info** (EPUB only), **Add to Favourites** / **Remove from Favourites**,
+**Collections** (toggle membership across shelves or create a new one), **Mark Read** or
+**Mark Unread**, and **Delete**. Hold **Confirm** (or long-press) on a custom shelf under
+**Shelves** to **Rename** or **Delete** it without deleting its books. Collections are saved beside
+the library index in `/.crosspoint/lector-collections.json`; moving or deleting a book keeps them
+in sync, and books removed outside Lector are dropped cleanly when the shelf is opened.
 
-Grid view shows all books; use List view for Authors and Series. Switching to **Grid** from the
-**Authors** or **Series** tab returns to **Books**, and switching back to **List** brings the tabs back.
+Grid view shows all books; use List view for Authors, Series and Shelves. Switching to **Grid**
+from the **Authors**, **Series** or **Shelves** tab returns to **Books**, and switching back to
+**List** brings the tabs back.
 On the X4 Pro the cover frame shows once a side key moves it, and the two right hint slots page
 the grid, as on a list. Each cover tile
 shows a thin progress bar beneath it and a **Read** ribbon once finished. Cover thumbnails

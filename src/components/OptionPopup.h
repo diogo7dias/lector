@@ -174,8 +174,11 @@ class OptionPopup {
   // its rows, callback and selection after closing, so reopening is only showing it again.
   void choose() {
     if (!onSelectCallback) return;
+    // Copy the target before calling so a nested show() inside the callback can
+    // replace onSelectCallback without destroying the running closure.
+    auto cb = onSelectCallback;
     MenuReturn::Scope backHere(&OptionPopup::reopen, this, selectedIndex);
-    onSelectCallback(selectedIndex);
+    cb(selectedIndex);
   }
   static void reopen(void* self, int) {
     auto* popup = static_cast<OptionPopup*>(self);
