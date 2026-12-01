@@ -296,8 +296,13 @@ void ActivityManager::loop() {
           }))
         return;
     } else if (mappedInput.wasMenuGesture()) {
-      lightPanel.show();
-      requestUpdate(/*immediate=*/true);
+      const uint8_t action = isBookContext() ? SETTINGS.touchEdgeTopSwipe : CrossPointSettings::LP_MENU_LIGHT_PANEL;
+      if (action == CrossPointSettings::LP_MENU_LIGHT_PANEL) {
+        lightPanel.show();
+        requestUpdate(/*immediate=*/true);
+      } else if (action != CrossPointSettings::LP_MENU_DISABLED) {
+        runBoundAction(action);
+      }
       return;
     }
 

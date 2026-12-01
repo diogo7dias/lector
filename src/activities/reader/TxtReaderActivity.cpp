@@ -139,6 +139,12 @@ void TxtReaderActivity::loop() {
     if (action != EndOfBookOptions::Action::None) return;
   }
 
+  if (ReaderUtils::handleTouchEdgeAndCornerActions(renderer, mappedInput, activityManager,
+                                                   /*allowBottomSwipe=*/!atEndOfBook,
+                                                   /*allowPageTouch=*/!atEndOfBook)) {
+    return;
+  }
+
   // Touch on the open page, read once per loop, as in EpubReaderActivity: a tap on the
   // status bar band cycles N/M -> N left -> Book % -> Hidden; otherwise a tap or swipe
   // turns the page, and the menu gesture opens what Confirm opens here.

@@ -376,6 +376,14 @@ bool CrossPointSettings::migrateFromJson(JsonVariantConst doc) {
       needsResave = true;
     }
   }
+  forEachTouchActionField([&](uint8_t CrossPointSettings::* binding) {
+    if (s.*binding == LP_MENU_SELECT_CHAPTER || s.*binding == LP_MENU_GO_TO_PERCENT ||
+        s.*binding == LP_MENU_TEXT_SETTINGS || s.*binding == LP_MENU_READING_STATS ||
+        s.*binding == LP_MENU_QUICK_LOCK) {
+      s.*binding = LP_MENU_DISABLED;
+      needsResave = true;
+    }
+  });
 
   // The power button's two old settings folded into its per-button bindings (0.29).
   // shortPwrBtn offered five choices and doubleClickPowerFunction the full action list;

@@ -4,6 +4,7 @@
 
 #include "ButtonMapping.h"
 #include "ListSwipeGesture.h"
+#include "activities/reader/ReaderTouchZones.h"
 #include "components/HintBandGeometry.h"
 #include "components/KeyFocus.h"
 #include "util/ReleaseGate.h"
@@ -41,6 +42,7 @@ class MappedInputManager {
     if (!gpio.isTouchHeldAt(heldX, heldY)) {
       menuDrag_ = EdgeDrag::Idle;
       bottomDrag_ = EdgeDrag::Idle;
+      sideDrag_ = EdgeDrag::Idle;
     }
   }
   // See components/KeyFocus.h.
@@ -104,6 +106,7 @@ class MappedInputManager {
   bool wasHomeGesture(bool allowBottomSwipe = true) const;
   bool wasBottomEdgeUpSwipe(float edgeFrac = list_swipe::HOME_EDGE_FRAC_Y) const;
   bool wasReaderMenuSwipeUp() const;
+  reader_touch::EdgeSwipe wasSideEdgeInwardSwipe(bool checkLeft, bool checkRight) const;
   bool wasMenuGesture() const;
   // Reader surfaces use this to keep a page-back swipe from becoming an exit.
   bool wasBackGesture() const;
@@ -239,6 +242,12 @@ class MappedInputManager {
   mutable int bottomDragStartX_ = -1;
   mutable int bottomDragStartY_ = -1;
   mutable EdgeDrag bottomDrag_ = EdgeDrag::Idle;
+
+  // Left/right outer-edge inward drag state (see wasSideEdgeInwardSwipe). Only tracks when
+  // the reader actually has a left or right edge swipe action bound.
+  mutable int sideDragStartX_ = -1;
+  mutable int sideDragStartY_ = -1;
+  mutable EdgeDrag sideDrag_ = EdgeDrag::Idle;
 
   // List scroll drag (see wasListScrollSwipe): the same per-pass tracking, so a slow drag
   // pages a list the way a flick does. One page per contact.

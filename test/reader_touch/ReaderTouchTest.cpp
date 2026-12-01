@@ -174,6 +174,82 @@ TEST(ReaderTouch, TopRightCornerTapTogglesBookmarkOnlyWhenEnabled) {
   EXPECT_FALSE(isBookmarkCornerTap(true, 0, H, 0, 0));
 }
 
+TEST(ReaderTouch, AllFourCornersResolveInPortraitAndLandscapeWithoutOverlappingCentre) {
+  using reader_touch::BOOKMARK_CORNER_H;
+  using reader_touch::BOOKMARK_CORNER_W;
+  using reader_touch::Corner;
+  using reader_touch::cornerAt;
+
+  for (const auto& [w, h] : std::initializer_list<std::pair<int, int>>{{W, H}, {H, W}}) {
+    EXPECT_EQ(cornerAt(w, h, 0, 0), Corner::TopLeft);
+    EXPECT_EQ(cornerAt(w, h, BOOKMARK_CORNER_W - 1, BOOKMARK_CORNER_H - 1), Corner::TopLeft);
+    EXPECT_EQ(cornerAt(w, h, BOOKMARK_CORNER_W, 10), Corner::None);
+    EXPECT_EQ(cornerAt(w, h, 10, BOOKMARK_CORNER_H), Corner::None);
+
+    EXPECT_EQ(cornerAt(w, h, w - 1, 0), Corner::TopRight);
+    EXPECT_EQ(cornerAt(w, h, w - BOOKMARK_CORNER_W, BOOKMARK_CORNER_H - 1), Corner::TopRight);
+    EXPECT_EQ(cornerAt(w, h, w - BOOKMARK_CORNER_W - 1, 10), Corner::None);
+
+    EXPECT_EQ(cornerAt(w, h, 0, h - 1), Corner::BottomLeft);
+    EXPECT_EQ(cornerAt(w, h, BOOKMARK_CORNER_W - 1, h - BOOKMARK_CORNER_H), Corner::BottomLeft);
+    EXPECT_EQ(cornerAt(w, h, BOOKMARK_CORNER_W, h - 10), Corner::None);
+
+    EXPECT_EQ(cornerAt(w, h, w - 1, h - 1), Corner::BottomRight);
+    EXPECT_EQ(cornerAt(w, h, w - BOOKMARK_CORNER_W, h - BOOKMARK_CORNER_H), Corner::BottomRight);
+    EXPECT_EQ(cornerAt(w, h, w - 10, h - BOOKMARK_CORNER_H - 1), Corner::None);
+
+    // Centre third and mid-edges are never corners.
+    EXPECT_EQ(cornerAt(w, h, w / 2, h / 2), Corner::None);
+    EXPECT_EQ(cornerAt(w, h, w / 2, 10), Corner::None);
+    EXPECT_EQ(cornerAt(w, h, 10, h / 2), Corner::None);
+    EXPECT_EQ(cornerAt(w, h, w - 10, h / 2), Corner::None);
+  }
+
+  // Out-of-bounds and degenerate screens return None; tiny screens clamp to W/4 x H/4.
+  EXPECT_EQ(cornerAt(0, H, 0, 0), Corner::None);
+  EXPECT_EQ(cornerAt(W, 0, 0, 0), Corner::None);
+  EXPECT_EQ(cornerAt(W, H, -1, 0), Corner::None);
+  EXPECT_EQ(cornerAt(W, H, W, 0), Corner::None);
+  EXPECT_EQ(cornerAt(120, 120, 29, 29), Corner::TopLeft);
+  EXPECT_EQ(cornerAt(120, 120, 30, 29), Corner::None);
+}
+
+TEST(ReaderTouch, SideEdgeInwardSwipesRespectStripDirectionAndTravel) {
+  using reader_touch::EDGE_SWIPE_DRAG_PERCENT;
+  using reader_touch::EDGE_SWIPE_STRIP_PERCENT;
+  using reader_touch::EdgeSwipe;
+  using reader_touch::edgeSwipeFrom;
+
+  const int edgeW = (W * EDGE_SWIPE_STRIP_PERCENT) / 100;   // 57 px on 480
+  const int dragMin = (W * EDGE_SWIPE_DRAG_PERCENT) / 100;  // 96 px on 480
+
+  // Left edge inward (swipe right) and right edge inward (swipe left).
+  EXPECT_EQ(edgeSwipeFrom(W, H, 10, 400, 150, 405), EdgeSwipe::LeftInward);
+  EXPECT_EQ(edgeSwipeFrom(W, H, edgeW - 1, 400, 200, 410), EdgeSwipe::LeftInward);
+  EXPECT_EQ(edgeSwipeFrom(W, H, W - 10, 400, W - 150, 405), EdgeSwipe::RightInward);
+  EXPECT_EQ(edgeSwipeFrom(W, H, W - edgeW, 400, W - 200, 410), EdgeSwipe::RightInward);
+
+  // Mid-screen swipes (including 60 px from right edge, x=420) stay page swipes, not edge actions.
+  EXPECT_EQ(edgeSwipeFrom(W, H, edgeW, 400, 200, 400), EdgeSwipe::None);
+  EXPECT_EQ(edgeSwipeFrom(W, H, 420, 420, 100, 420), EdgeSwipe::None);
+  EXPECT_EQ(edgeSwipeFrom(W, H, W / 2, 400, 50, 400), EdgeSwipe::None);
+
+  // Outward swipes and vertical drags (edge sliders / top-bottom swipes) are ignored.
+  EXPECT_EQ(edgeSwipeFrom(W, H, 30, 400, 5, 400), EdgeSwipe::None);
+  EXPECT_EQ(edgeSwipeFrom(W, H, W - 30, 400, W - 5, 400), EdgeSwipe::None);
+  EXPECT_EQ(edgeSwipeFrom(W, H, 20, 500, 40, 250), EdgeSwipe::None);
+  EXPECT_EQ(edgeSwipeFrom(W, H, W - 20, 500, W - 40, 250), EdgeSwipe::None);
+
+  // Slow drag threshold must be met before firing.
+  EXPECT_EQ(edgeSwipeFrom(W, H, 10, 400, 10 + dragMin - 1, 400, dragMin), EdgeSwipe::None);
+  EXPECT_EQ(edgeSwipeFrom(W, H, 10, 400, 10 + dragMin, 400, dragMin), EdgeSwipe::LeftInward);
+
+  // Landscape orientation scales with width.
+  EXPECT_EQ(edgeSwipeFrom(H, W, 20, 240, 220, 240), EdgeSwipe::LeftInward);
+  EXPECT_EQ(edgeSwipeFrom(H, W, H - 20, 240, H - 220, 240), EdgeSwipe::RightInward);
+  EXPECT_EQ(edgeSwipeFrom(0, H, 0, 0, 100, 0), EdgeSwipe::None);
+}
+
 TEST(ReaderEdgeSlider, LeftEdgeVerticalDragAdjustsBrightnessAndSavesOnceOnLift) {
   ReaderEdgeSlider slider;
   // Touch down in left 12% strip (x=20 < 57).

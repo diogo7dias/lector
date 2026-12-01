@@ -372,27 +372,34 @@ void SettingsActivity::rebuildSettingsList() {
                   {StrId::STR_GRP_LIBRARY, {StrId::STR_ALL_BOOKMARKS}},
               });
 
-  applyGroups(controlsSettings,
-              {
-                  // Touch leads on a board that has it: it is how that reader is driven all day.
-                  // On a board without a digitiser both rows are absent and the heading with them.
-                  {StrId::STR_GRP_TOUCH,
-                   {StrId::STR_TOUCH_READER_CONTROLS, StrId::STR_NEXT_PAGE_GESTURE, StrId::STR_PREV_PAGE_GESTURE,
-                    StrId::STR_TAP_ZONE_LAYOUT, StrId::STR_SHOW_READER_MENU}},
-                  {StrId::STR_GRP_BACK, {StrId::STR_BACK_SHORT_TO_FILE_BROWSER, StrId::STR_HOME_BACK_ACTION}},
-                  // Buttons leads its group: it holds the eighteen per-button bindings, and left
-                  // out of the map it fell to the bottom of the category under no heading.
-                  {StrId::STR_GRP_BUTTONS,
-                   {StrId::STR_BUTTONS, StrId::STR_REMAP_FRONT_BUTTONS, StrId::STR_SIDE_BTN_LAYOUT,
-                    StrId::STR_FRONT_BTN_FOLLOW_ORIENTATION}},
-                  // What is left of this group now the power button's own bindings moved into the
-                  // Buttons screen: how long a wake hold is, and whether the footnote binding also
-                  // walks back out.
-                  {StrId::STR_GRP_POWER_BUTTON, {StrId::STR_PWR_BTN_FOOTNOTE_BACK}},
-                  // Pop-up Items sits with the bindings, because it only configures what the
-                  // pop-up those bindings open actually contains.
-                  {StrId::STR_GRP_HOLD, {StrId::STR_LONG_PRESS_MENU, StrId::STR_MENU_HOLD, StrId::STR_POPUP_ITEMS}},
-              });
+  applyGroups(
+      controlsSettings,
+      {
+          // Touch leads on a board that has it: it is how that reader is driven all day.
+          // On a board without a digitiser both rows are absent and the heading with them.
+          {StrId::STR_GRP_TOUCH,
+           {StrId::STR_TOUCH_READER_CONTROLS, StrId::STR_NEXT_PAGE_GESTURE, StrId::STR_PREV_PAGE_GESTURE,
+            StrId::STR_TAP_ZONE_LAYOUT, StrId::STR_SHOW_READER_MENU}},
+          {StrId::STR_GRP_BACK, {StrId::STR_BACK_SHORT_TO_FILE_BROWSER, StrId::STR_HOME_BACK_ACTION}},
+          // Buttons leads its group: it holds the eighteen per-button bindings, and left
+          // out of the map it fell to the bottom of the category under no heading.
+          {StrId::STR_GRP_BUTTONS,
+           {StrId::STR_BUTTONS, StrId::STR_REMAP_FRONT_BUTTONS, StrId::STR_SIDE_BTN_LAYOUT,
+            StrId::STR_FRONT_BTN_FOLLOW_ORIENTATION}},
+          // What is left of this group now the power button's own bindings moved into the
+          // Buttons screen: how long a wake hold is, and whether the footnote binding also
+          // walks back out.
+          {StrId::STR_GRP_POWER_BUTTON, {StrId::STR_PWR_BTN_FOOTNOTE_BACK}},
+          // Pop-up Items sits with the bindings, because it only configures what the
+          // pop-up those bindings open actually contains.
+          {StrId::STR_GRP_HOLD, {StrId::STR_LONG_PRESS_MENU, StrId::STR_MENU_HOLD, StrId::STR_POPUP_ITEMS}},
+          // Touch edge and corner bindings sit at the end of Controls so existing rows
+          // keep their positions; absent on boards without a digitiser.
+          {StrId::STR_GRP_TOUCH_ACTIONS,
+           {StrId::STR_TOUCH_CORNER_TOP_LEFT, StrId::STR_TOUCH_CORNER_TOP_RIGHT, StrId::STR_TOUCH_CORNER_BOTTOM_LEFT,
+            StrId::STR_TOUCH_CORNER_BOTTOM_RIGHT, StrId::STR_TOUCH_EDGE_TOP_SWIPE, StrId::STR_TOUCH_EDGE_BOTTOM_SWIPE,
+            StrId::STR_TOUCH_EDGE_LEFT_SWIPE, StrId::STR_TOUCH_EDGE_RIGHT_SWIPE}},
+      });
 
   applyGroups(systemSettings,
               {

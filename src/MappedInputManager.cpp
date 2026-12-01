@@ -329,6 +329,54 @@ bool MappedInputManager::wasBottomEdgeUpSwipe(const float edgeFrac) const {
 
 bool MappedInputManager::wasReaderMenuSwipeUp() const { return wasBottomEdgeUpSwipe(list_swipe::EDGE_BAND_FRAC_Y); }
 
+reader_touch::EdgeSwipe MappedInputManager::wasSideEdgeInwardSwipe(const bool checkLeft, const bool checkRight) const {
+  if (!checkLeft && !checkRight) {
+    sideDrag_ = EdgeDrag::Idle;
+    return reader_touch::EdgeSwipe::None;
+  }
+  const auto accept = [&](const reader_touch::EdgeSwipe swipe) {
+    return (swipe == reader_touch::EdgeSwipe::LeftInward && checkLeft) ||
+           (swipe == reader_touch::EdgeSwipe::RightInward && checkRight);
+  };
+  const int width = renderer.getScreenWidth();
+  const int height = renderer.getScreenHeight();
+  int tx = 0;
+  int ty = 0;
+  if (isScreenTouchHeld(tx, ty)) {
+    if (sideDrag_ == EdgeDrag::Idle) {
+      sideDrag_ = EdgeDrag::Tracking;
+      sideDragStartX_ = tx;
+      sideDragStartY_ = ty;
+    }
+    const int minTravel = (width * reader_touch::EDGE_SWIPE_DRAG_PERCENT) / 100;
+    if (sideDrag_ == EdgeDrag::Tracking) {
+      const auto swipe =
+          reader_touch::edgeSwipeFrom(width, height, sideDragStartX_, sideDragStartY_, tx, ty, minTravel);
+      if (accept(swipe)) {
+        sideDrag_ = EdgeDrag::Fired;
+        gpio.suppressTouchContact();
+        rememberTouchHeldTime();
+        return swipe;
+      }
+    }
+  } else if (sideDrag_ != EdgeDrag::Idle) {
+    sideDrag_ = EdgeDrag::Idle;
+  }
+
+  int sx = 0;
+  int sy = 0;
+  int ex = 0;
+  int ey = 0;
+  if (decodeSwipe(sx, sy, ex, ey)) {
+    const auto swipe = reader_touch::edgeSwipeFrom(width, height, sx, sy, ex, ey);
+    if (accept(swipe)) {
+      rememberTouchHeldTime();
+      return swipe;
+    }
+  }
+  return reader_touch::EdgeSwipe::None;
+}
+
 bool MappedInputManager::wasHomeGesture(const bool allowBottomSwipe) const {
   // The capacitive Home key goes Home everywhere; outside a book the bottom-edge
   // up-swipe does too (inside a book that swipe opens the reader menu).
