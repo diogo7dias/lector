@@ -182,11 +182,11 @@ void KOReaderSyncActivity::performSync() {
     result = KOReaderSyncClient::OK;
   }
 
-  // The server answered: saved quotes go up as BookOrbit highlights whichever way the
-  // position moves. Not on the pull at book open, which only asks for a position. A
-  // failed send is only logged and tried again at the next sync.
-  if (!autoMode && (result == KOReaderSyncClient::OK || result == KOReaderSyncClient::NOT_FOUND)) {
-    quote_sync::push(epubPath, primaryHash);
+  // The server answered: exchange quotes and bookmarks two-way with BookOrbit
+  // (no-op on other KOSync servers). Runs on both manual sync and Auto Sync open
+  // so highlights and bookmarks made on another device land before reading.
+  if (result == KOReaderSyncClient::OK || result == KOReaderSyncClient::NOT_FOUND) {
+    quote_sync::sync(epubPath, primaryHash);
   }
 
   if (result == KOReaderSyncClient::NOT_FOUND) {

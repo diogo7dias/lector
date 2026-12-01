@@ -82,7 +82,9 @@ void EpubReaderActivity::openQuoteGrab(const int holdX, const int holdY) {
           showDictionaryMessage = true;
           dictionaryMessageTime = millis();
         }
-        loadQuoteAnchors();  // a fresh grab appended to the sidecar
+        const size_t before = quoteAnchors.size();
+        loadQuoteAnchors();                                  // a fresh grab appended to the sidecar
+        if (quoteAnchors.size() != before) openedPage = -1;  // mark dirty for Auto Sync sleep push
         requestUpdate();
       });
 }

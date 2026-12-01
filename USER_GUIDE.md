@@ -1021,10 +1021,13 @@ only those books. Confirm downloads one and opens it at your BookOrbit position.
 a smart shelf called **Reading** (status is Reading) for this to work. Read-along books arrive
 without their audio, so their position does not sync.
 
-Your saved quotes go to BookOrbit as highlights each time the position syncs: from **Sync
-Progress** in the reader menu, and on sleep when **Auto Sync** is on. Sending is one-way and
-only adds. A quote sent twice still shows once, a highlight you delete in BookOrbit stays
-deleted, and a quote deleted on the device stays in BookOrbit until you remove it there.
+Your saved quotes (with notes) and bookmarks sync two-way with BookOrbit each time the position
+syncs: from **Sync Progress** in the reader menu, and on open and sleep when **Auto Sync** is on.
+Highlights and bookmarks made in BookOrbit or on another device land in the book's quotes sidecar
+and bookmarks list, appear as underlines and dog-ears, and jump straight to the passage. Local
+quotes and bookmarks the server does not know are never deleted by a sync; when both sides edit
+the same highlight, the newer timestamp wins. Network errors leave local files untouched and retry
+on the next sync. Older BookOrbit servers without the exchange routes keep one-way quote upload.
 Quotes saved before Lector recorded where a quote sits in the book are not sent.
 
 #### Option C: the public KOReader server

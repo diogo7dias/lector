@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "ChapterXPathResolver.h"
+#include "XPathContentResolver.h"
 
 namespace {
 Epub epubWith(std::string xhtml) {
@@ -232,4 +233,35 @@ TEST(KOReaderXPathResolver, ResolvesTextDirectlyInsideBody) {
 TEST(KOReaderXPathResolver, ProgressEndExcludesTrailingWhitespaceInsideRun) {
   auto epub = epubWith("<html><body><p>Text   </p></body></html>");
   EXPECT_EQ(ChapterXPathResolver::findXPathForProgress(epub, 0, 1.0f), "/body/DocFragment[1]/body/p[1]/text()[1].4");
+}
+
+TEST(XPathContentResolver, RoundTripsForwardXPathsAndComputesProgress) {
+  auto epub = epubWith(kNestedFixture);
+  for (const uint32_t offset : {0u, 6u, 11u, 18u, 26u}) {
+    const std::string xp = ChapterXPathResolver::findXPathForVisibleTextOffset(epub, 0, offset);
+    ASSERT_FALSE(xp.empty());
+    ResolvedXPath resolved;
+    ASSERT_TRUE(XPathContentResolver::resolve(epub, xp, resolved));
+    EXPECT_EQ(0, resolved.spineIndex);
+    EXPECT_TRUE(resolved.hasVisibleTextOffset);
+    EXPECT_EQ(offset, resolved.visibleTextOffset);
+    EXPECT_GE(resolved.intraSpineProgress, 0.0f);
+    EXPECT_LE(resolved.intraSpineProgress, 1.0f);
+  }
+
+  // Relaxed first-step (omitted wrapper div/section) still resolves cleanly.
+  ResolvedXPath relaxed;
+  ASSERT_TRUE(XPathContentResolver::resolve(epub, "/body/DocFragment[1]/body/p[2]/text()[2].2", relaxed));
+  EXPECT_TRUE(relaxed.hasVisibleTextOffset);
+  EXPECT_EQ(26u, relaxed.visibleTextOffset);
+
+  // Chapter start and out-of-range spine.
+  ResolvedXPath start;
+  ASSERT_TRUE(XPathContentResolver::resolve(epub, "/body/DocFragment[1]/body", start));
+  EXPECT_TRUE(start.hasVisibleTextOffset);
+  EXPECT_EQ(0u, start.visibleTextOffset);
+
+  ResolvedXPath bad;
+  EXPECT_FALSE(XPathContentResolver::resolve(epub, "/body/DocFragment[99]/body/p[1]/text().0", bad));
+  EXPECT_FALSE(XPathContentResolver::resolve(epub, "not-an-xpath", bad));
 }

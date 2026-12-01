@@ -9,6 +9,7 @@
 #include <limits>
 
 #include "../../util/BookmarkFile.h"
+#include "../../util/QuoteSync.h"
 #include "BookmarkEntry.h"
 #include "DictionaryWordSelectActivity.h"
 #include "EpubReaderActivity.h"
@@ -266,12 +267,15 @@ void EpubReaderActivity::addBookmark() {
       entry.visibleTextOffset = *offset;
       entry.hasVisibleTextOffset = true;
     }
+    entry.savedAt = quote_sync::nowUtc();
     cachedBookmarks.insert(cachedBookmarks.begin(), entry);
     bookmarkRemoved = false;
   }
 
   if (!BookmarkFile::save(epub->getPath(), cachedBookmarks)) {
     LOG_ERR("ERS", "Failed to save bookmarks");
+  } else {
+    openedPage = -1;  // mark dirty so Auto Sync pushes bookmarks on sleep even without a page turn
   }
   requestUpdate();
 }

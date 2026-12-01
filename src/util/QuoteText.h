@@ -150,11 +150,13 @@ inline bool parseAnchorToken(const std::string& token, QuoteAnchor& out) {
 // anchor token. The scan is right-anchored on the last " @q1:" so a chapter
 // title is only ever shortened when the tail really parses as an anchor.
 // Records written before anchors existed have no token and pass through whole.
-// What a record knows beyond its chapter and anchor, kept as " @o:<n>" and " @t:<n>"
-// tokens just before the anchor. Records without them read back as unknown.
+// What a record knows beyond its chapter and anchor, kept as " @o:<n>", " @t:<n>",
+// and " @u:<n>" tokens just before the anchor. Records without them read back as unknown.
 struct QuoteMeta {
   // UTC save time in seconds; 0 when the device had no clock.
   uint32_t savedAt = 0;
+  // UTC last-update time in seconds (LWW for synced edits); 0 when never edited.
+  uint32_t updatedAt = 0;
   // Visible-text offset in the chapter of the page the quote starts on, in the units
   // KOReader sync counts (ChapterXPathResolver); NO_OFFSET when not recorded.
   static constexpr uint32_t NO_OFFSET = UINT32_MAX;
@@ -177,19 +179,26 @@ inline void splitChapterAnchor(const std::string& field, std::string& chapterOut
     }
   }
 
-  // Trailing " @t:<digits>" / " @o:<digits>" tokens, in any order.
+  // Trailing " @t:<digits>" / " @u:<digits>" / " @o:<digits>" tokens, in any order.
   while (true) {
     const auto tok = chapterOut.rfind(" @");
     if (tok == std::string::npos || tok + 4 >= chapterOut.size() || chapterOut[tok + 3] != ':') return;
     const char key = chapterOut[tok + 2];
-    if (key != 't' && key != 'o') return;
+    if (key != 't' && key != 'u' && key != 'o') return;
     uint64_t value = 0;
     for (size_t i = tok + 4; i < chapterOut.size(); i++) {
       if (chapterOut[i] < '0' || chapterOut[i] > '9') return;
       value = value * 10 + static_cast<uint64_t>(chapterOut[i] - '0');
       if (value >= UINT32_MAX) return;
     }
-    if (metaOut) (key == 't' ? metaOut->savedAt : metaOut->textOffset) = static_cast<uint32_t>(value);
+    if (metaOut) {
+      if (key == 't')
+        metaOut->savedAt = static_cast<uint32_t>(value);
+      else if (key == 'u')
+        metaOut->updatedAt = static_cast<uint32_t>(value);
+      else
+        metaOut->textOffset = static_cast<uint32_t>(value);
+    }
     chapterOut.erase(tok);
   }
 }
@@ -280,6 +289,10 @@ inline std::string formatQuoteEntry(const std::string& chapter, const std::strin
     entry.append(" @t:");
     entry.append(std::to_string(meta.savedAt));
   }
+  if (meta.updatedAt != 0 && meta.updatedAt != meta.savedAt) {
+    entry.append(" @u:");
+    entry.append(std::to_string(meta.updatedAt));
+  }
   if (!anchorToken.empty()) {
     entry.push_back(' ');
     entry.append(anchorToken);
@@ -313,6 +326,42 @@ inline std::string koreaderDatetime(const int64_t localSeconds) {
   snprintf(buf, sizeof(buf), "%04d-%02d-%02d %02d:%02d:%02d", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour,
            tm.tm_min, tm.tm_sec);
   return buf;
+}
+
+// Parse "YYYY-MM-DD HH:MM:SS" (UTC) back to Unix seconds; 0 on invalid input.
+inline uint32_t parseKoreaderDatetime(const std::string& s) {
+  if (s.size() != 19 || s[4] != '-' || s[7] != '-' || s[10] != ' ' || s[13] != ':' || s[16] != ':') return 0;
+  auto digits = [&](const size_t off, const size_t len, int& out) -> bool {
+    int v = 0;
+    for (size_t i = 0; i < len; ++i) {
+      const char c = s[off + i];
+      if (c < '0' || c > '9') return false;
+      v = v * 10 + (c - '0');
+    }
+    out = v;
+    return true;
+  };
+  int year = 0, month = 0, day = 0, hour = 0, min = 0, sec = 0;
+  if (!digits(0, 4, year) || !digits(5, 2, month) || !digits(8, 2, day) || !digits(11, 2, hour) ||
+      !digits(14, 2, min) || !digits(17, 2, sec)) {
+    return 0;
+  }
+  if (year < 1970 || year > 2105 || month < 1 || month > 12 || day < 1 || hour > 23 || min > 59 || sec > 59) return 0;
+  static constexpr int DAYS_IN_MONTH[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+  const bool leap = (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0);
+  const int maxDay = DAYS_IN_MONTH[month - 1] + (month == 2 && leap ? 1 : 0);
+  if (day > maxDay) return 0;
+  // Howard Hinnant's days_from_civil.
+  int y = year - (month <= 2 ? 1 : 0);
+  const int era = (y >= 0 ? y : y - 399) / 400;
+  const unsigned yoe = static_cast<unsigned>(y - era * 400);
+  const unsigned doy =
+      (153u * static_cast<unsigned>(month + (month > 2 ? -3 : 9)) + 2u) / 5u + static_cast<unsigned>(day) - 1u;
+  const unsigned doe = yoe * 365u + yoe / 4u - yoe / 100u + doy;
+  const int64_t days = static_cast<int64_t>(era) * 146097 + static_cast<int64_t>(doe) - 719468;
+  const int64_t total = days * 86400 + hour * 3600 + min * 60 + sec;
+  if (total <= 0 || total > static_cast<int64_t>(UINT32_MAX)) return 0;
+  return static_cast<uint32_t>(total);
 }
 
 // The Kindle "My Clippings.txt" file at the card root, which Readwise, Calibre and

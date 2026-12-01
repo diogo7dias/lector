@@ -17,4 +17,7 @@ struct BookmarkEntry {
   // font/margin/orientation. Absent (hasVisibleTextOffset == false) for pre-offset bookmarks.
   bool hasVisibleTextOffset = false;
   uint32_t visibleTextOffset = 0;
+
+  // UTC creation time in seconds; 0 for legacy bookmarks saved without one.
+  uint32_t savedAt = 0;
 };
