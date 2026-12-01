@@ -54,6 +54,10 @@ class HalClock {
   // Returns false if RTC is not available.
   bool localMinutes(uint16_t& minutes, uint8_t zone, uint8_t dst) const;
 
+  // Local calendar date packed as YYYYMMDD (e.g. 20261201) in the configured zone, or 0
+  // when no valid RTC or synced system clock date is available.
+  uint32_t localDateKey(uint8_t zone, uint8_t dst) const;
+
   // Format time into a caller-provided buffer.
   // 24h mode produces "HH:MM" (needs >=6 bytes); 12h mode produces "H:MM AM"/"HH:MM PM" (needs >=9 bytes).
   // use12Hour: when true, format as 12-hour clock with AM/PM suffix.

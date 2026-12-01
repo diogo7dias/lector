@@ -73,6 +73,10 @@
   X(sbChapterNumPos, sbChapterNumPos, chapterNumPos)                         \
   X(sbSessionPagesPos, sbSessionPagesPos, sessionPagesPos)                   \
   X(sbParaPagesPos, sbParaPagesPos, paraPagesPos)                            \
+  X(sbChapterTimePos, sbChapterTimePos, chapterTimePos)                      \
+  X(sbBookTimePos, sbBookTimePos, bookTimePos)                               \
+  X(sbSessionTimePos, sbSessionTimePos, sessionTimePos)                      \
+  X(sbTodayTimePos, sbTodayTimePos, todayTimePos)                            \
   X(sbBookTitlePos, sbBookTitlePos, bookTitlePos)                            \
   X(sbAuthorPos, sbAuthorPos, authorPos)                                     \
   X(sbFontSize, sbFontSize, fontSize)                                        \

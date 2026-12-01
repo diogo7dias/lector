@@ -40,6 +40,14 @@ struct StatusBarData {
   // a new paragraph begins on the next page. -1 = the chapter cannot answer (no
   // paragraph table), which hides the item rather than showing a wrong 0.
   int paragraphPagesLeft = -1;
+  // Minutes left in the chapter and book at the rolling pace. -1 hides the item until
+  // seeded from the book's progress marker or enough pages were timed.
+  int chapterMinutesLeft = -1;
+  int bookMinutesLeft = -1;
+  // Active reading minutes in this sitting and today. -1 hides the item (e.g. Sortes, or
+  // Time Read Today on a board without a valid clock date).
+  int sessionMinutes = -1;
+  int todayMinutes = -1;
   // Book-bar chapter marks: where each top-level chapter starts, in thousandths of the
   // book. Points at storage the reader owns, so the render path stays allocation-free.
   // A count of 0 draws a plain bar.
@@ -117,6 +125,10 @@ struct Seg {
   X(ChapterNum, chapterNumPos, true)      \
   X(SessionPages, sessionPagesPos, false) \
   X(ParaPages, paraPagesPos, false)       \
+  X(ChapterTime, chapterTimePos, true)    \
+  X(BookTime, bookTimePos, false)         \
+  X(SessionTime, sessionTimePos, false)   \
+  X(TodayTime, todayTimePos, false)       \
   X(BookTitle, bookTitlePos, false)       \
   X(Author, authorPos, false)
 

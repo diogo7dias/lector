@@ -61,6 +61,10 @@ void expectEqual(const ReaderPrefs& a, const ReaderPrefs& b) {
   EXPECT_EQ(a.sbFontSize, b.sbFontSize);
   EXPECT_EQ(a.sbDivider, b.sbDivider);
   EXPECT_EQ(a.sbHideTopOnChapterStart, b.sbHideTopOnChapterStart);
+  EXPECT_EQ(a.sbChapterTimePos, b.sbChapterTimePos);
+  EXPECT_EQ(a.sbBookTimePos, b.sbBookTimePos);
+  EXPECT_EQ(a.sbSessionTimePos, b.sbSessionTimePos);
+  EXPECT_EQ(a.sbTodayTimePos, b.sbTodayTimePos);
   EXPECT_EQ(a.screenMargin, b.screenMargin);
   EXPECT_EQ(a.screenMarginTop, b.screenMarginTop);
   EXPECT_EQ(a.screenMarginBottom, b.screenMarginBottom);
@@ -557,7 +561,9 @@ TEST(ReaderPrefs, EachVersionStopsBeforeTheFieldTheNextOneAppended) {
   EXPECT_EQ(READER_PREFS_V28_SIZE + 1, READER_PREFS_V29_SIZE);
   EXPECT_EQ(READER_PREFS_V29_SIZE + 1, READER_PREFS_V30_SIZE);
   EXPECT_EQ(READER_PREFS_V30_SIZE + 4, READER_PREFS_V31_SIZE);
-  EXPECT_EQ(READER_PREFS_V31_SIZE + 1, sizeof(ReaderPrefs));
+  EXPECT_EQ(READER_PREFS_V31_SIZE + 1, READER_PREFS_V32_SIZE);
+  EXPECT_EQ(READER_PREFS_V32_SIZE + 4, sizeof(ReaderPrefs));
+  EXPECT_EQ(READER_PREFS_V32_SIZE, readerPrefsRecordSize(32));
   EXPECT_EQ(READER_PREFS_V31_SIZE, readerPrefsRecordSize(31));
   EXPECT_EQ(READER_PREFS_V29_SIZE, readerPrefsRecordSize(29));
   EXPECT_EQ(READER_PREFS_V30_SIZE, readerPrefsRecordSize(30));
@@ -580,7 +586,7 @@ TEST(ReaderPrefs, EachVersionStopsBeforeTheFieldTheNextOneAppended) {
   EXPECT_EQ(READER_PREFS_V11_SIZE, readerPrefsRecordSize(11));
   EXPECT_EQ(READER_PREFS_V12_SIZE, readerPrefsRecordSize(12));
   EXPECT_EQ(sizeof(ReaderPrefs), readerPrefsRecordSize(ReaderPrefs::VERSION));
-  EXPECT_EQ(32, ReaderPrefs::VERSION);
+  EXPECT_EQ(33, ReaderPrefs::VERSION);
   EXPECT_EQ(READER_PREFS_V28_SIZE, readerPrefsRecordSize(28));  // v27/v28 moved meanings, not bytes
 }
 
@@ -1097,6 +1103,10 @@ TEST(ReaderPrefs, ACurrentRecordIsNeverConverted) {
   now.sbFontSize = 2;
   now.sbDivider = 1;
   now.sbHideTopOnChapterStart = 1;
+  now.sbChapterTimePos = 1;
+  now.sbBookTimePos = 2;
+  now.sbSessionTimePos = 4;
+  now.sbTodayTimePos = 6;
   std::stringstream file;
   writeReaderPrefs(file, now);
   ReaderPrefs loaded;
@@ -1104,6 +1114,25 @@ TEST(ReaderPrefs, ACurrentRecordIsNeverConverted) {
   ASSERT_TRUE(readReaderPrefs(file, loaded, &migrated));
   EXPECT_FALSE(migrated);
   expectEqual(now, loaded);
+}
+
+TEST(ReaderPrefs, AV32RecordMigratesCleanlyWithReadingTimeAnchorsOff) {
+  ReaderPrefs old = makeSample();
+  old.ownStatusBarLayout = 1;
+  old.sbChapterTimePos = 2;
+  old.sbBookTimePos = 3;
+  old.sbSessionTimePos = 4;
+  old.sbTodayTimePos = 5;
+  std::stringstream file = asRecord(32, old);
+  ReaderPrefs loaded;
+  bool migrated = false;
+  ASSERT_TRUE(readReaderPrefs(file, loaded, &migrated));
+  EXPECT_TRUE(migrated);
+  EXPECT_EQ(1, loaded.ownStatusBarLayout);
+  EXPECT_EQ(0, loaded.sbChapterTimePos);
+  EXPECT_EQ(0, loaded.sbBookTimePos);
+  EXPECT_EQ(0, loaded.sbSessionTimePos);
+  EXPECT_EQ(0, loaded.sbTodayTimePos);
 }
 
 TEST(ReaderPrefs, AV27RecordMigratesCleanlyWithDesignerFieldsOff) {

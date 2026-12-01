@@ -4,6 +4,7 @@
 #include <Epub/blocks/TextBlock.h>
 #include <FontCacheManager.h>
 #include <GfxRenderer.h>
+#include <HalClock.h>
 #include <HalStorage.h>
 #include <I18n.h>
 #include <LibraryBuilder.h>
@@ -156,6 +157,13 @@ void EpubReaderActivity::onEnter() {
     loadReturnHistory();
     openedSpine = currentSpineIndex;
     openedPage = nextPageNumber;
+    book_progress::Marker marker;
+    if (book_progress::readForCacheDir(epub->getCachePath(), marker)) {
+      readingTime.seed(marker.paceDeciSec);
+    }
+    todayBaseSeconds_ =
+        reading_time::todayBaseSeconds(APP_STATE.todayReadDay, APP_STATE.todayReadSeconds,
+                                       halClock.localDateKey(SETTINGS.clockTimezone, SETTINGS.clockDst));
   }
 
   loadCachedBookmarks();
@@ -222,6 +230,9 @@ void EpubReaderActivity::onExit() {
   }
 
   APP_STATE.readerActivityLoadCount = 0;
+  reading_time::mergeToday(APP_STATE.todayReadDay, APP_STATE.todayReadSeconds,
+                           halClock.localDateKey(SETTINGS.clockTimezone, SETTINGS.clockDst),
+                           readingTime.sessionSeconds());
   // Claim this session's read-order stamp in the same write that clears the crash counter,
   // so marking the book below costs no extra save. Claimed even when the book is about to
   // be deleted: the numbers only have to be ordered, never contiguous.
@@ -244,6 +255,7 @@ void EpubReaderActivity::onExit() {
       book_progress::Marker marker;
       marker.percent = pendingReadFolderMove ? 100 : static_cast<uint8_t>(pct);
       marker.readOrder = readOrder;
+      marker.paceDeciSec = readingTime.paceDeciSec();
       exitPercent = marker.percent;
       book_progress::write(epub->getCachePath(), marker);
     }

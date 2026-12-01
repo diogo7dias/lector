@@ -16,6 +16,7 @@
 
 #include "I18n.h"
 #include "RecentBooksStore.h"
+#include "activities/reader/ReadingTime.h"
 #include "components/BannerStyle.h"
 #include "components/HeaderTitle.h"
 #include "components/HintBandGeometry.h"
@@ -919,6 +920,28 @@ void BaseTheme::drawStatusBarV2InRect(GfxRenderer& renderer, Rect bounds, const 
   if (data.paragraphPagesLeft >= 0) {
     snprintf(paraBuf, sizeof(paraBuf), ">P.%d", data.paragraphPagesLeft);
     set(statusbar::ParaPages, paraBuf);
+  }
+
+  // Time left ("C:12m", "B:3h05") and active reading time ("+14m", "T:42m").
+  char chapTimeBuf[12];
+  char bookTimeBuf[12];
+  char sessTimeBuf[12];
+  char todayTimeBuf[12];
+  if (data.chapterMinutesLeft >= 0) {
+    reading_time::formatDuration(chapTimeBuf, sizeof(chapTimeBuf), "C:", data.chapterMinutesLeft);
+    set(statusbar::ChapterTime, chapTimeBuf);
+  }
+  if (data.bookMinutesLeft >= 0) {
+    reading_time::formatDuration(bookTimeBuf, sizeof(bookTimeBuf), "B:", data.bookMinutesLeft);
+    set(statusbar::BookTime, bookTimeBuf);
+  }
+  if (data.sessionMinutes >= 0) {
+    reading_time::formatDuration(sessTimeBuf, sizeof(sessTimeBuf), "+", data.sessionMinutes);
+    set(statusbar::SessionTime, sessTimeBuf);
+  }
+  if (data.todayMinutes >= 0) {
+    reading_time::formatDuration(todayTimeBuf, sizeof(todayTimeBuf), "T:", data.todayMinutes);
+    set(statusbar::TodayTime, todayTimeBuf);
   }
 
   // Place the items in table order (STATUS_BAR_ITEMS), the same list the band heights

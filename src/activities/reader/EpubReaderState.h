@@ -22,6 +22,7 @@
 #include "ReaderReturnHistory.h"
 #include "ReaderToolbarUi.h"
 #include "ReaderUtils.h"
+#include "ReadingTime.h"
 #include "activities/MenuReturn.h"
 #include "components/OptionPopup.h"
 #include "components/StatusBar.h"
@@ -49,8 +50,10 @@ struct EpubReaderState {
   // The reader lays out exclusively through prefs_, so the global singleton is never
   // mutated for reading and a custom book stays decoupled from global changes.
   ReaderPrefs prefs_;
-  int sessionPages = 0;    // Status bar only; reset with this reader activity.
-  int8_t queuedTurns = 0;  // Page turns pressed during a refresh; see QueuedTurns.h.
+  int sessionPages = 0;  // Status bar only; reset with this reader activity.
+  reading_time::Tracker readingTime;
+  int64_t todayBaseSeconds_ = -1;  // seconds read earlier today; -1 when clock date unavailable
+  int8_t queuedTurns = 0;          // Page turns pressed during a refresh; see QueuedTurns.h.
   // Book-bar chapter marks, built once on enter (statusbar::addChapterMark). 128 bytes
   // as a member rather than a vector: fixed, and read on the stack-tight render task.
   uint16_t chapterMarks_[statusbar::kMaxChapterMarks] = {};

@@ -383,6 +383,10 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t sbChapterNumPos = SB_ANCHOR_BR;    // chapter #/total (Ch N/M) anchor
   uint8_t sbSessionPagesPos = SB_ANCHOR_BC;  // pages turned this sitting (+N) anchor
   uint8_t sbParaPagesPos = SB_ANCHOR_BC;     // pages left in this paragraph (>P.N) anchor
+  uint8_t sbChapterTimePos = SB_ANCHOR_OFF;  // minutes left in chapter (C:12m) anchor
+  uint8_t sbBookTimePos = SB_ANCHOR_OFF;     // minutes left in book (B:3h05) anchor
+  uint8_t sbSessionTimePos = SB_ANCHOR_OFF;  // time read this sitting (+14m) anchor
+  uint8_t sbTodayTimePos = SB_ANCHOR_OFF;    // time read today (T:42m) anchor
   uint8_t sbBookTitlePos = SB_ANCHOR_OFF;    // book title anchor; on the chapter title's, stacked above it
   uint8_t sbAuthorPos = SB_ANCHOR_OFF;       // book author anchor
   uint8_t sbFontSize = SB_FONT_10PT;         // 10pt / 12pt / reading font small

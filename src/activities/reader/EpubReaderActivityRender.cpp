@@ -371,6 +371,7 @@ void EpubReaderActivity::render(RenderLock&& lock) {
     renderContents(std::move(p), orientedMarginTop, orientedMarginRight, orientedMarginBottom, orientedMarginLeft);
     LOG_DBG("ERS", "Rendered page in %dms", millis() - start);
     lastRenderCompleteMs = millis();
+    if (!sortesMode) readingTime.anchorIfUnset(lastRenderCompleteMs);
     pageRendered.store(true, std::memory_order_release);
     pageOnScreen.store(true, std::memory_order_release);
     pageLoanCount = renderer.frameBufferLoanCount();  // after any loan taken by this render's build

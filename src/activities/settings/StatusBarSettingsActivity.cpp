@@ -37,6 +37,10 @@ enum ItemId {
   ITEM_CHAPTER_NUM,             // anchor
   ITEM_SESSION_PAGES,           // anchor
   ITEM_PARA_PAGES,              // anchor
+  ITEM_CHAPTER_TIME,            // anchor
+  ITEM_BOOK_TIME,               // anchor
+  ITEM_SESSION_TIME,            // anchor
+  ITEM_TODAY_TIME,              // anchor (RTC boards only)
   ITEM_FONT_SIZE,               // 10 pt / 12 pt / Reading Small (cycle)
   ITEM_DIVIDER,                 // Off / Hairline (cycle)
   ITEM_HIDE_TOP_CHAPTER_START,  // On / Off (toggle)
@@ -78,6 +82,14 @@ StrId itemLabel(int id) {
       return StrId::STR_SESSION_PAGES;
     case ITEM_PARA_PAGES:
       return StrId::STR_PARA_PAGES;
+    case ITEM_CHAPTER_TIME:
+      return StrId::STR_CHAPTER_TIME_LEFT;
+    case ITEM_BOOK_TIME:
+      return StrId::STR_BOOK_TIME_LEFT;
+    case ITEM_SESSION_TIME:
+      return StrId::STR_SESSION_TIME;
+    case ITEM_TODAY_TIME:
+      return StrId::STR_TODAY_TIME;
     case ITEM_FONT_SIZE:
       return StrId::STR_SB_FONT_SIZE;
     case ITEM_DIVIDER:
@@ -145,6 +157,14 @@ uint8_t* StatusBarSettingsActivity::anchorFieldFor(int itemId) {
       return &sb.sessionPagesPos;
     case ITEM_PARA_PAGES:
       return &sb.paraPagesPos;
+    case ITEM_CHAPTER_TIME:
+      return &sb.chapterTimePos;
+    case ITEM_BOOK_TIME:
+      return &sb.bookTimePos;
+    case ITEM_SESSION_TIME:
+      return &sb.sessionTimePos;
+    case ITEM_TODAY_TIME:
+      return &sb.todayTimePos;
     default:
       return nullptr;
   }
@@ -153,7 +173,7 @@ uint8_t* StatusBarSettingsActivity::anchorFieldFor(int itemId) {
 void StatusBarSettingsActivity::rebuildVisibleItems() {
   visibleItems.clear();
   for (int id = 0; id < ITEM_ID_COUNT; id++) {
-    if (id == ITEM_CLOCK && !halClock.isAvailable()) continue;
+    if ((id == ITEM_CLOCK || id == ITEM_TODAY_TIME) && !halClock.isAvailable()) continue;
     // The hidden-bar progress row is dead weight while the status bar is on: the bar
     // already draws from Book Bar / Chapter Bar + Bar Thickness there.
     if (id == ITEM_OFF_BAR && sb.enabled) continue;
@@ -177,6 +197,10 @@ void StatusBarSettingsActivity::onEnter() {
   clampField(sb.chapterNumPos, CrossPointSettings::STATUS_BAR_ANCHOR_COUNT);
   clampField(sb.sessionPagesPos, CrossPointSettings::STATUS_BAR_ANCHOR_COUNT);
   clampField(sb.paraPagesPos, CrossPointSettings::STATUS_BAR_ANCHOR_COUNT);
+  clampField(sb.chapterTimePos, CrossPointSettings::STATUS_BAR_ANCHOR_COUNT);
+  clampField(sb.bookTimePos, CrossPointSettings::STATUS_BAR_ANCHOR_COUNT);
+  clampField(sb.sessionTimePos, CrossPointSettings::STATUS_BAR_ANCHOR_COUNT);
+  clampField(sb.todayTimePos, CrossPointSettings::STATUS_BAR_ANCHOR_COUNT);
   clampField(sb.bookTitlePos, CrossPointSettings::STATUS_BAR_ANCHOR_COUNT);
   clampField(sb.authorPos, CrossPointSettings::STATUS_BAR_ANCHOR_COUNT);
   clampField(sb.fontSize, CrossPointSettings::STATUS_BAR_FONT_SIZE_COUNT);

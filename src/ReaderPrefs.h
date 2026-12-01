@@ -127,7 +127,9 @@ struct ReaderPrefs {
   // v31 appends the status bar designer fields (sbAuthorPos, sbFontSize, sbDivider,
   // sbHideTopOnChapterStart); older sidecars read at their own length and leave them 0.
   // v32 appends ownStatusBarLayout; an older sidecar leaves it 0 and keeps following global.
-  static constexpr uint8_t VERSION = 32;  // v32: the book keeps a theme's bar layout
+  // v33 appends the four reading-time status bar anchors (sbChapterTimePos, sbBookTimePos,
+  // sbSessionTimePos, sbTodayTimePos); older sidecars read at their own length and leave them 0.
+  static constexpr uint8_t VERSION = 33;  // v33: reading time-left and time-read status bar anchors
 
   // Bring a sidecar written before the current version onto the current reading
   // defaults. Only these values are re-seeded, and only for books that predate them.
@@ -294,8 +296,15 @@ struct ReaderPrefs {
   // 1 when this book's bar layout came from a Reading Theme applied to it, so reopening
   // keeps that layout instead of taking global's (settleSidecarPrefs). Editing the bar in
   // the book clears it, and the book follows the global bar again. In no field list: it
-  // is never copied to or from the global settings. APPENDED LAST.
+  // is never copied to or from the global settings.
   uint8_t ownStatusBarLayout = 0;
+
+  // Reading time status bar anchors (v33): chapter time left, book time left, time read
+  // this sitting, time read today. APPENDED LAST.
+  uint8_t sbChapterTimePos = 0;  // SB_ANCHOR_OFF
+  uint8_t sbBookTimePos = 0;     // SB_ANCHOR_OFF
+  uint8_t sbSessionTimePos = 0;  // SB_ANCHOR_OFF
+  uint8_t sbTodayTimePos = 0;    // SB_ANCHOR_OFF
 
   // Copy the status bar block from `source`.
   //
@@ -374,6 +383,7 @@ inline constexpr size_t READER_PREFS_V28_SIZE = offsetof(ReaderPrefs, inkWeight)
 inline constexpr size_t READER_PREFS_V29_SIZE = offsetof(ReaderPrefs, keepHeadingsWithText);
 inline constexpr size_t READER_PREFS_V30_SIZE = offsetof(ReaderPrefs, sbAuthorPos);
 inline constexpr size_t READER_PREFS_V31_SIZE = offsetof(ReaderPrefs, ownStatusBarLayout);
+inline constexpr size_t READER_PREFS_V32_SIZE = offsetof(ReaderPrefs, sbChapterTimePos);
 
 // A record older than v12 carries one "Embedded Style" choice, in what is now the text
 // switch. Someone who turned it off wanted the book's own styling gone, so the layout
@@ -493,6 +503,7 @@ inline constexpr size_t readerPrefsRecordSize(const uint8_t version) {
   if (version == 29) return READER_PREFS_V29_SIZE;
   if (version == 30) return READER_PREFS_V30_SIZE;
   if (version == 31) return READER_PREFS_V31_SIZE;
+  if (version == 32) return READER_PREFS_V32_SIZE;
   if (version == ReaderPrefs::VERSION) return sizeof(ReaderPrefs);
   return 0;
 }
@@ -526,8 +537,9 @@ static_assert(READER_PREFS_V28_SIZE == READER_PREFS_V25_SIZE + 1, "v26 to v28 ad
 static_assert(READER_PREFS_V29_SIZE == READER_PREFS_V28_SIZE + 1, "v29 adds inkWeight");
 static_assert(READER_PREFS_V30_SIZE == READER_PREFS_V29_SIZE + 1, "v30 adds keepHeadingsWithText");
 static_assert(READER_PREFS_V31_SIZE == READER_PREFS_V30_SIZE + 4, "v31 adds the four status bar designer fields");
-static_assert(sizeof(ReaderPrefs) == READER_PREFS_V31_SIZE + 1,
-              "ownStatusBarLayout must be the last byte: every new field goes last, or this "
+static_assert(READER_PREFS_V32_SIZE == READER_PREFS_V31_SIZE + 1, "v32 adds ownStatusBarLayout");
+static_assert(sizeof(ReaderPrefs) == READER_PREFS_V32_SIZE + 4,
+              "v33 adds the four reading-time anchors last: every new field goes last, or this "
               "firmware misreads every sidecar written by the version before it");
 
 // ── The field lists cover the struct ──────────────────────────────────────────
@@ -578,6 +590,10 @@ struct StatusBarBlock {
   uint8_t chapterNumPos = 0;
   uint8_t sessionPagesPos = 0;
   uint8_t paraPagesPos = 0;
+  uint8_t chapterTimePos = 0;
+  uint8_t bookTimePos = 0;
+  uint8_t sessionTimePos = 0;
+  uint8_t todayTimePos = 0;
   uint8_t bookTitlePos = 0;
   uint8_t authorPos = 0;
   uint8_t fontSize = 0;
