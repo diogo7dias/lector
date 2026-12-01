@@ -10,6 +10,7 @@
 #include "RecentBooksStore.h"
 #include "util/BookmarkFile.h"
 #include "util/BookmarkUtil.h"
+#include "util/LibraryCollectionsStore.h"
 
 namespace bookfiling {
 
@@ -56,9 +57,9 @@ std::string moveBookToFolder(const std::string& srcPath, const std::string& dstP
   // The moved file still names the old path inside; saving it again repoints it.
   if (std::vector<BookmarkEntry> marks; BookmarkFile::load(dstPath, marks)) BookmarkFile::save(dstPath, marks);
 
-  // Keep the book in recents: repoint the entry instead of dropping it. updatePath
-  // persists on success.
+  // Keep the book in recents and collections: repoint the entry instead of dropping it.
   RECENT_BOOKS.updatePath(srcPath, dstPath);
+  library_collections::onBookMoved(srcPath, dstPath);
   if (APP_STATE.openEpubPath == srcPath) {
     APP_STATE.openEpubPath = dstPath;
     APP_STATE.saveToFile();

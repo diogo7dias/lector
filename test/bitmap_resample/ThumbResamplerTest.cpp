@@ -102,9 +102,9 @@ TEST(LibraryGridGeometryTest, Uses3x3OnX4ProAnd2x3OnC3) {
 
 }  // namespace
 
-// #637: Grid has no Books | Authors | Series switcher, so it always shows all books.
+// #637: Grid has no Books | Authors | Series | Shelves switcher, so it always shows all books.
 TEST(LibraryGridGeometryTest, GridResetsEveryTabToBooksAndListKeepsIt) {
-  for (const auto tab : {LibraryTab::Books, LibraryTab::Authors, LibraryTab::Series}) {
+  for (const auto tab : {LibraryTab::Books, LibraryTab::Authors, LibraryTab::Series, LibraryTab::Shelves}) {
     EXPECT_EQ(libraryTabFor(/*gridView=*/true, tab), LibraryTab::Books);
     EXPECT_EQ(libraryTabFor(/*gridView=*/false, tab), tab);
   }

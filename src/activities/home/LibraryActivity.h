@@ -1,5 +1,6 @@
 #pragma once
 
+#include <LibraryCollections.h>
 #include <LibraryFormat.h>
 #include <LibraryGroups.h>
 
@@ -49,6 +50,8 @@ class LibraryActivity final : public UiListActivity {
   LibraryTab activeTab = LibraryTab::Books;
   library::GroupList groups;
   bool groupsDirty = false;
+  std::vector<library::CollectionSummary> collectionSummaries;
+  bool collectionsDirty = false;
   std::string activeGroup;
   int groupReturnRow = 0;
 
@@ -84,14 +87,19 @@ class LibraryActivity final : public UiListActivity {
   bool gridShown() const { return isGridMode() && bookCount > 0 && activeTab == LibraryTab::Books; }
   library::LibrarySort activeSort() const;
   library::LibraryFilter activeFilter() const;
+  bool showingShelves() const { return activeTab == LibraryTab::Shelves && activeGroup.empty(); }
+  bool inCollectionDetail() const { return activeTab == LibraryTab::Shelves && !activeGroup.empty(); }
   bool showingGroups() const { return activeTab != LibraryTab::Books && activeGroup.empty(); }
   bool inGroupDetail() const { return activeTab != LibraryTab::Books && !activeGroup.empty(); }
   bool searchActive() const { return activeTab == LibraryTab::Books && !searchQuery.empty(); }
   int headerRows() const {
-    if (bookCount == 0 || activeTab != LibraryTab::Books) return 0;
+    if (bookCount == 0) return 0;
+    if (showingShelves()) return 1;
+    if (activeTab != LibraryTab::Books) return 0;
     return searchActive() ? 2 : 1;
   }
   int entryCount() const {
+    if (showingShelves()) return static_cast<int>(collectionSummaries.size());
     if (showingGroups()) return static_cast<int>(groups.size());
     if (searchActive()) return static_cast<int>(hits.size());
     return viewActive ? static_cast<int>(viewOrder.size()) : bookCount;
@@ -108,6 +116,16 @@ class LibraryActivity final : public UiListActivity {
   void rebuildGroups();
   void openGroup(int groupIndex);
   void buildGroupListScreen(UiScreen& screen);
+  const char* activeGroupDisplayName() const;
+  void rebuildCollections();
+  void openCollection(int summaryIndex);
+  void loadCollectionBooks();
+  void buildCollectionListScreen(UiScreen& screen);
+  void openNewCollection(std::string bookPathToAdd = {});
+  void openBookCollectionsPopup(std::string bookPath);
+  void toggleBookFavourite(const std::string& bookPath);
+  void openCollectionActionsPopup(int summaryIndex);
+  void showCollectionError(library::CollectionOpResult res);
   void refreshIndex(bool force);
   void rebuildView();
   // Reads `wanted` entries from entry row `first` into titles/authors/records.

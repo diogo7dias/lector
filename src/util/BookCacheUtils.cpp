@@ -15,6 +15,7 @@
 
 #include "BookProgressFile.h"
 #include "CrossPointState.h"
+#include "LibraryCollectionsStore.h"
 #include "RecentBooksStore.h"
 #include "TaskWatchdog.h"
 
@@ -133,6 +134,7 @@ bool deleteOpenedBook(const std::string& path) {
   }
   clearBookCache(path);
   RECENT_BOOKS.removeByPath(path);
+  library_collections::onBookDeleted(path);
   if (APP_STATE.openEpubPath == path) {
     APP_STATE.openEpubPath.clear();
     APP_STATE.saveToFile();

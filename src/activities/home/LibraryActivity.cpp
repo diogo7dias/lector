@@ -82,7 +82,8 @@ void LibraryActivity::onEnter() {
       activeTab = savedTab;
       activeGroup = APP_STATE.libraryGroup;
       groupReturnRow = APP_STATE.libraryGroupRow;
-      groupsDirty = true;
+      groupsDirty = (savedTab != LibraryTab::Shelves);
+      collectionsDirty = (savedTab == LibraryTab::Shelves);
     }
     restoreOrigin = false;
   }
@@ -95,6 +96,8 @@ void LibraryActivity::onExit() {
   viewOrder.clear();
   groups.clear();
   groupsDirty = false;
+  collectionSummaries.clear();
+  collectionsDirty = false;
   activeGroup.clear();
   activeTab = LibraryTab::Books;
   viewActive = false;
@@ -107,6 +110,19 @@ void LibraryActivity::rebuildView() {
   if (bookCount == 0) {
     groups.clear();
     groupsDirty = false;
+    collectionSummaries.clear();
+    collectionsDirty = false;
+    recount();
+    return;
+  }
+  if (inCollectionDetail()) {
+    viewActive = true;
+    loadCollectionBooks();
+    recount();
+    return;
+  }
+  if (showingShelves()) {
+    if (collectionsDirty || collectionSummaries.empty()) rebuildCollections();
     recount();
     return;
   }
@@ -171,6 +187,7 @@ void LibraryActivity::refreshIndex(const bool force) {
   hits.clear();
   totalHits = 0;
   groupsDirty = true;
+  collectionsDirty = true;
   rebuildView();
   nav.reset();
   if (startRow > 0 && startRow < rowCount) {
@@ -280,12 +297,16 @@ void LibraryActivity::buildScreen(UiScreen& screen) {
   if (!inGroupDetail()) {
     drawLibraryTabBar(screen, activeTab, ACTION_TAB);
   }
+  if (showingShelves()) {
+    buildCollectionListScreen(screen);
+    return;
+  }
   if (showingGroups()) {
     buildGroupListScreen(screen);
     return;
   }
   if (rowCount == 0) {
-    screen.centeredText(tr(STR_LIBRARY_EMPTY));
+    screen.centeredText(inCollectionDetail() ? tr(STR_COLLECTION_EMPTY) : tr(STR_LIBRARY_EMPTY));
     return;
   }
 
@@ -419,6 +440,14 @@ void LibraryActivity::openEntry(const int entryIndex) {
 
 void LibraryActivity::activateIndex(const int index) {
   if (index < 0 || index >= rowCount) return;
+  if (showingShelves()) {
+    if (index < headerRows()) {
+      openNewCollection();
+    } else {
+      openCollection(index - headerRows());
+    }
+    return;
+  }
   if (showingGroups()) {
     openGroup(index);
     return;
@@ -434,45 +463,19 @@ void LibraryActivity::activateIndex(const int index) {
   openEntry(index - headerRows());
 }
 
-// Back leaves a group, tab or search before it leaves the Library.
-void LibraryActivity::onBackButton() {
-  if (inGroupDetail()) {
-    {
-      RenderLock lock(*this);
-      activeGroup.clear();
-      viewOrder.clear();
-      viewActive = false;
-      if (groupsDirty || groups.empty()) rebuildGroups();
-      recount();
-      nav.reset(std::min(groupReturnRow, std::max(0, rowCount - 1)));
-      nav.followOnBuild = true;
-    }
-    requestUpdate();
-    return;
-  }
-  if (activeTab != LibraryTab::Books) {
-    switchTab(LibraryTab::Books);
-    return;
-  }
-  if (searchActive()) {
-    applySearch(std::string());
-    return;
-  }
-  finish();
-}
-
 ListChrome LibraryActivity::chrome() const {
   ListChrome chrome;
   chrome.title = tr(STR_LIBRARY);
   if (inGroupDetail()) {
+    const char* groupLabel = activeGroupDisplayName();
     if (activeFilter() != library::LibraryFilter::All) {
-      snprintf(subHeaderText, sizeof(subHeaderText), "%s · %s", activeGroup.c_str(),
+      snprintf(subHeaderText, sizeof(subHeaderText), "%s · %s", groupLabel,
                I18N.get(library_view::filterLabel(activeFilter())));
       chrome.subHeader = subHeaderText;
     } else {
-      chrome.subHeader = activeGroup.c_str();
+      chrome.subHeader = groupLabel;
     }
-  } else if (showingGroups() && groups.truncated()) {
+  } else if (showingGroups() && !showingShelves() && groups.truncated()) {
     snprintf(subHeaderText, sizeof(subHeaderText), tr(STR_LIBRARY_GROUPS_MORE), static_cast<int>(groups.size()));
     chrome.subHeader = subHeaderText;
   } else if (activeTab == LibraryTab::Books &&
@@ -486,6 +489,13 @@ ListChrome LibraryActivity::chrome() const {
   // Which book is selected; on the search rows, how many there are.
   const int entry = gridShown() ? gridSelected : (nav.selected - headerRows());
   const int entries = entryCount();
+  if (showingShelves()) {
+    if (entry >= 0 && entry < entries) {
+      snprintf(counter, sizeof(counter), "%d/%d", entry + 1, entries);
+      chrome.headerRight = counter;
+    }
+    return chrome;
+  }
   if (entry >= 0 && entry < entries) {
     snprintf(counter, sizeof(counter), tr(STR_LIBRARY_POSITION), entry + 1, entries);
   } else {

@@ -17,6 +17,7 @@
 #include "util/BookCacheUtils.h"
 #include "util/BookFilingNames.h"
 #include "util/BusyTick.h"
+#include "util/LibraryCollectionsStore.h"
 #include "util/TaskWatchdog.h"
 
 namespace {
@@ -37,7 +38,8 @@ void LibraryActivity::tabActionTrampoline(const freeink::ui::ActionEvent& event,
 void LibraryActivity::rebuildGroups() {
   groups.clear();
   groupsDirty = false;
-  if (activeTab == LibraryTab::Books || bookCount == 0) return;
+  if (activeTab != LibraryTab::Authors && activeTab != LibraryTab::Series) return;
+  if (bookCount == 0) return;
   BusyBanner banner(renderer, tr(STR_LOADING));
   library::LibraryIndexFile index;
   if (index.open(library::libraryIndexPath())) {
@@ -53,7 +55,9 @@ void LibraryActivity::switchTab(const LibraryTab tab) {
     activeTab = tab;
     activeGroup.clear();
     groups.clear();
-    groupsDirty = (tab != LibraryTab::Books);
+    groupsDirty = (tab == LibraryTab::Authors || tab == LibraryTab::Series);
+    if (tab != LibraryTab::Shelves) collectionSummaries.clear();
+    collectionsDirty = (tab == LibraryTab::Shelves);
     searchQuery.clear();
     hits.clear();
     totalHits = 0;
@@ -106,6 +110,10 @@ void LibraryActivity::buildGroupListScreen(UiScreen& screen) {
 }
 
 void LibraryActivity::onRowLongPress(const int index) {
+  if (showingShelves()) {
+    if (index >= headerRows() && index < rowCount) openCollectionActionsPopup(index - headerRows());
+    return;
+  }
   if (showingGroups() || index < headerRows() || index >= rowCount) return;
   std::string path;
   library::ClixRecord record{};
@@ -123,9 +131,19 @@ void LibraryActivity::onRowLongPress(const int index) {
     }
   }
 
-  StrId actions[3];
+  bool isFavourite = false;
+  {
+    library::CollectionsData colData;
+    if (library_collections::load(colData)) {
+      isFavourite = colData.containsBook(/*isFavourites=*/true, {}, path);
+    }
+  }
+
+  StrId actions[5];
   int count = 0;
   if (FsHelpers::hasEpubExtension(path)) actions[count++] = StrId::STR_BOOK_INFO;
+  actions[count++] = isFavourite ? StrId::STR_REMOVE_FROM_FAVOURITES : StrId::STR_ADD_TO_FAVOURITES;
+  actions[count++] = StrId::STR_COLLECTIONS;
   if (FsHelpers::hasEpubExtension(path) || FsHelpers::hasTextBookExtension(path)) {
     actions[count++] = library::isRecordRead(record) ? StrId::STR_MARK_UNREAD : StrId::STR_MARK_READ;
   }
@@ -136,6 +154,13 @@ void LibraryActivity::onRowLongPress(const int index) {
     switch (actions[choice]) {
       case StrId::STR_BOOK_INFO:
         openBookInfoScreen(*this, renderer, mappedInput, path, [this] { requestUpdate(); });
+        break;
+      case StrId::STR_ADD_TO_FAVOURITES:
+      case StrId::STR_REMOVE_FROM_FAVOURITES:
+        toggleBookFavourite(path);
+        break;
+      case StrId::STR_COLLECTIONS:
+        openBookCollectionsPopup(path);
         break;
       case StrId::STR_MARK_READ:
       case StrId::STR_MARK_UNREAD: {
@@ -193,6 +218,7 @@ bool LibraryActivity::handleCustomInput() {
                       : mappedInput.wasPressed(MappedInputManager::Button::Right) ? 1
                                                                                   : 0;
     if (delta != 0) {
+      mappedInput.suppressHeldButtonRelease();
       constexpr int kTabs = static_cast<int>(LibraryTab::Count);
       switchTab(static_cast<LibraryTab>((static_cast<int>(activeTab) + delta + kTabs) % kTabs));
       return true;
@@ -221,4 +247,35 @@ bool LibraryActivity::handleButtons() {
       break;
   }
   return false;
+}
+
+// Back leaves a group, tab or search before it leaves the Library.
+void LibraryActivity::onBackButton() {
+  if (inGroupDetail()) {
+    {
+      RenderLock lock(*this);
+      activeGroup.clear();
+      viewOrder.clear();
+      viewActive = false;
+      if (activeTab == LibraryTab::Shelves) {
+        if (collectionsDirty || collectionSummaries.empty()) rebuildCollections();
+      } else if (groupsDirty || groups.empty()) {
+        rebuildGroups();
+      }
+      recount();
+      nav.reset(std::min(groupReturnRow, std::max(0, rowCount - 1)));
+      nav.followOnBuild = true;
+    }
+    requestUpdate();
+    return;
+  }
+  if (activeTab != LibraryTab::Books) {
+    switchTab(LibraryTab::Books);
+    return;
+  }
+  if (searchActive()) {
+    applySearch(std::string());
+    return;
+  }
+  finish();
 }
