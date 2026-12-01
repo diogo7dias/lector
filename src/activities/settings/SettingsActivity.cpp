@@ -367,7 +367,8 @@ void SettingsActivity::rebuildSettingsList() {
                   {StrId::STR_GRP_LOOK,
                    {StrId::STR_PAPERBACK_LOOK, StrId::STR_PAPERBACK_STATUS, StrId::STR_RULED_LINES,
                     StrId::STR_CUSTOMISE_STATUS_BAR, StrId::STR_NIGHT_MODE, StrId::STR_READER_MENU_STYLE,
-                    StrId::STR_NIGHT_MODE_IMAGES, StrId::STR_READING_THEMES}},
+                    StrId::STR_NIGHT_MODE_IMAGES, StrId::STR_READING_THEMES, StrId::STR_NIGHT_MODE_SCHEDULE,
+                    StrId::STR_NIGHT_MODE_SCHEDULE_ON, StrId::STR_NIGHT_MODE_SCHEDULE_OFF}},
                   {StrId::STR_GRP_LIBRARY, {StrId::STR_ALL_BOOKMARKS}},
               });
 

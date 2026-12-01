@@ -25,12 +25,11 @@ inline void applyFrontlightSetting(uint8_t CrossPointSettings::* const valuePtr)
     if (valuePtr == &CrossPointSettings::nightFrontlightWarmth) SETTINGS.nightFrontlightCustomized = 1;
     Frontlight.setWarmth(SETTINGS.activeFrontlightWarmth());
   } else if (valuePtr == &CrossPointSettings::screenInverted) {
-    if (!Frontlight.present()) return;
-    frontlight::cancelCandleFade();
-    SETTINGS.clampFrontlightBrightness();
-    Frontlight.setBrightness(SETTINGS.activeFrontlightBrightness());
-    Frontlight.setWarmth(SETTINGS.activeFrontlightWarmth());
-    frontlight::syncScheduledWarmth();
+    frontlight::applyNightModeFrontlightProfile();
+  } else if (valuePtr == &CrossPointSettings::nightModeScheduleEnabled ||
+             valuePtr == &CrossPointSettings::nightModeScheduleOn ||
+             valuePtr == &CrossPointSettings::nightModeScheduleOff) {
+    frontlight::applyNightModeScheduleNow();
   } else if (valuePtr == &CrossPointSettings::frontlightScheduleEnabled ||
              valuePtr == &CrossPointSettings::frontlightScheduleOn ||
              valuePtr == &CrossPointSettings::frontlightScheduleOff) {

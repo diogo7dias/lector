@@ -840,6 +840,10 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t frontlightScheduleEnabled = 0;
   uint8_t frontlightScheduleOn = 80;   // 20:00
   uint8_t frontlightScheduleOff = 28;  // 07:00
+  // Daily night-mode schedule on the same quarter-hour scale. Needs a clock, not a frontlight.
+  uint8_t nightModeScheduleEnabled = 0;
+  uint8_t nightModeScheduleOn = 80;   // 20:00
+  uint8_t nightModeScheduleOff = 28;  // 07:00
 
   static constexpr uint8_t MIN_SLEEP_TIMEOUT_MINUTES = 1;
   static constexpr uint8_t SLEEP_TIMEOUT_NEVER_MINUTES = 31;
