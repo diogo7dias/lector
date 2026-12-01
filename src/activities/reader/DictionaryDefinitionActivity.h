@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "PageWords.h"
 #include "activities/Activity.h"
 #include "util/ButtonNavigator.h"
 
@@ -27,14 +28,15 @@ class DictionaryDefinitionActivity final : public Activity {
 
   explicit DictionaryDefinitionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string headword,
                                         std::string definition, bool htmlDefinition = false, bool readingSurface = true,
-                                        std::string coverPath = {}, VocabContext vocab = {})
+                                        std::string coverPath = {}, VocabContext vocab = {}, uint8_t lookupDepth = 0)
       : Activity("DictionaryDefinition", renderer, mappedInput),
         headword(std::move(headword)),
         definition(std::move(definition)),
         htmlDefinition(htmlDefinition),
         readingSurface(readingSurface),
         coverPath(std::move(coverPath)),
-        vocab(std::move(vocab)) {}
+        vocab(std::move(vocab)),
+        lookupDepth(lookupDepth) {}
 
   void onEnter() override;
   void onExit() override;
@@ -46,12 +48,7 @@ class DictionaryDefinitionActivity final : public Activity {
   bool appliesNightMode() const override { return readingSurface; }
 
  private:
-  // One wrapped display line: a byte span of `definition`. Wrapping keeps
-  // lines under the screen width, so uint16_t length is ample.
-  struct Line {
-    uint32_t start;
-    uint16_t len;
-  };
+  using Line = PlainTextLineSpan;
 
   // Usable body-text area between the header and the button hints.
   struct BodyArea {
@@ -59,7 +56,15 @@ class DictionaryDefinitionActivity final : public Activity {
     int height;
   };
 
+  struct BodyOrigin {
+    int x;
+    int y;
+  };
+
   BodyArea bodyArea() const;
+  BodyOrigin bodyOrigin() const;
+  bool canLookupWords() const;
+  bool openWordSelect(int tapX = -1, int tapY = -1);
   bool layoutHtmlPages();
   void wrapText();
   int measureSpan(int fontId, const char* text, size_t len) const;
@@ -68,6 +73,12 @@ class DictionaryDefinitionActivity final : public Activity {
   void measureCover();
   void drawCover(int x, int y) const;
   void saveVocabularyEntry();
+
+#if defined(BOARD_HAS_PSRAM)
+  static constexpr uint8_t MAX_LOOKUP_DEPTH = 8;
+#else
+  static constexpr uint8_t MAX_LOOKUP_DEPTH = 4;
+#endif
 
   const std::string headword;
   // Not const: onEnter() normalizes embedded NULs (StarDict multi-type
@@ -78,8 +89,11 @@ class DictionaryDefinitionActivity final : public Activity {
   // Plain-text path only: a cover drawn above page 1's text, which then holds fewer lines.
   const std::string coverPath;
   const VocabContext vocab;
+  const uint8_t lookupDepth;
   std::string vocabSnippet;
   bool wordSaved = false;
+  bool confirmSeen = false;
+  bool confirmHoldConsumed = true;
   int coverW = 0;
   int coverH = 0;
   int coverLines = 0;  // text lines the cover displaces on page 1

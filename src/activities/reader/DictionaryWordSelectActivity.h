@@ -10,22 +10,51 @@
 #include "activities/Activity.h"
 #include "util/Dictionary.h"
 
-// Word selection over the current reader page: Left/Right step through words
-// in reading order, Up/Down jump rows, Confirm looks the word up and opens
-// DictionaryDefinitionActivity, Back returns to the reader. On touch devices a
-// touch-down moves the highlight and a tap on a word looks it up directly. Holding a
-// word in the reader goes to QuoteSelectActivity instead (touch selection).
+// Optional context when stacked over DictionaryDefinitionActivity: keeps the
+// definition's header chrome steady, tracks recursive lookup depth, and lets a
+// direct tap on a definition word look up that word immediately and return
+// straight to the parent definition on Back.
+struct DictionaryWordSelectContext {
+  uint8_t lookupDepth = 0;
+  std::string headerTitle;
+  std::string headerRight;
+  int initialWord = -1;
+  bool autoLookup = false;
+};
+
+// Word selection over the current reader or definition page: Left/Right step
+// through words in reading order, Up/Down jump rows, Confirm looks the word up
+// and opens DictionaryDefinitionActivity, Back returns to the caller. On touch
+// devices a touch-down moves the highlight and a tap on a word looks it up
+// directly. Holding a word in the reader goes to QuoteSelectActivity instead.
 class DictionaryWordSelectActivity final : public Activity {
  public:
+  using DefinitionContext = DictionaryWordSelectContext;
+
   explicit DictionaryWordSelectActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
                                         std::unique_ptr<Page> page, int marginLeft, int marginTop, int fontId,
-                                        std::string bookTitle = {})
+                                        std::string bookTitle = {}, DefinitionContext defCtx = {})
       : Activity("DictionaryWordSelect", renderer, mappedInput),
-        page(std::move(page)),
+        ownedPage(std::move(page)),
+        page(ownedPage.get()),
         marginLeft(marginLeft),
         marginTop(marginTop),
         fontId(fontId),
-        bookTitle(std::move(bookTitle)) {}
+        bookTitle(std::move(bookTitle)),
+        defCtx(std::move(defCtx)) {}
+
+  // Non-owning overload for styled HTML definition pages owned by the parent
+  // DictionaryDefinitionActivity on the activity stack underneath.
+  explicit DictionaryWordSelectActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
+                                        const Page* borrowedPage, int marginLeft, int marginTop, int fontId,
+                                        std::string bookTitle = {}, DefinitionContext defCtx = {})
+      : Activity("DictionaryWordSelect", renderer, mappedInput),
+        page(borrowedPage),
+        marginLeft(marginLeft),
+        marginTop(marginTop),
+        fontId(fontId),
+        bookTitle(std::move(bookTitle)),
+        defCtx(std::move(defCtx)) {}
 
   void onEnter() override;
   void loop() override;
@@ -43,11 +72,14 @@ class DictionaryWordSelectActivity final : public Activity {
   bool drawHighlightWithSnapshot();
   void drawHints() const;
 
-  std::unique_ptr<Page> page;
+  std::unique_ptr<Page> ownedPage;
+  const Page* page = nullptr;
   const int marginLeft;
   const int marginTop;
   const int fontId;
   const std::string bookTitle;
+  const DefinitionContext defCtx;
+  bool pendingAutoLookup = false;
 
   std::vector<PageWord> words;
   int selected = 0;
