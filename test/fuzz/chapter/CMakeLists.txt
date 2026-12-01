@@ -10,6 +10,10 @@ lector_add_fuzzer(chapter
   ${REPO_ROOT}/lib/Epub/Epub/parsers/VoidTagFixer.cpp
   ${REPO_ROOT}/lib/Epub/Epub/Page.cpp
   ${REPO_ROOT}/lib/Epub/Epub/ParsedText.cpp
+  ${REPO_ROOT}/lib/Epub/Epub/ParsedTextWidths.cpp
+  ${REPO_ROOT}/lib/Epub/Epub/ParsedTextLineBreak.cpp
+  ${REPO_ROOT}/lib/Epub/Epub/ParsedTextExtract.cpp
+  ${REPO_ROOT}/lib/Epub/Epub/ParsedTextExtractBidi.cpp
   ${REPO_ROOT}/lib/Epub/Epub/blocks/TextBlock.cpp
   ${REPO_ROOT}/lib/Epub/Epub/blocks/TextBlockFonts.cpp
   ${REPO_ROOT}/lib/Epub/Epub/blocks/TextBlockSerialization.cpp

@@ -1,6 +1,11 @@
 add_executable(WordSpacingTest
   WordSpacingTest.cpp
+  KnuthPlassTest.cpp
   ${REPO_ROOT}/lib/Epub/Epub/ParsedText.cpp
+  ${REPO_ROOT}/lib/Epub/Epub/ParsedTextWidths.cpp
+  ${REPO_ROOT}/lib/Epub/Epub/ParsedTextLineBreak.cpp
+  ${REPO_ROOT}/lib/Epub/Epub/ParsedTextExtract.cpp
+  ${REPO_ROOT}/lib/Epub/Epub/ParsedTextExtractBidi.cpp
   ${REPO_ROOT}/lib/MiniBidi/BidiUtils.cpp
   ${REPO_ROOT}/lib/MiniBidi/minibidi.c
   ${REPO_ROOT}/lib/Utf8/Utf8.cpp

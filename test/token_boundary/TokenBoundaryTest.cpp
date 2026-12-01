@@ -64,3 +64,31 @@ TEST(JustifySpacing, DistributesEverySparePixel) {
     }
   }
 }
+
+TEST(JustifySpacing, ShrinkDistributesNegativePixelsWithinCap) {
+  for (int spareSpace = -12; spareSpace <= 0; ++spareSpace) {
+    for (size_t gapCount = 0; gapCount <= 8; ++gapCount) {
+      constexpr int maxShrink = 6;
+      JustifySpacing spacing(spareSpace, gapCount, maxShrink);
+      const int expectedTotal =
+          gapCount >= JustifySpacing::MIN_JUSTIFY_GAPS && spareSpace < 0 ? std::max(spareSpace, -maxShrink) : 0;
+      ASSERT_EQ(spacing.totalExtra, expectedTotal);
+      int sum = 0;
+      for (size_t gap = 0; gap < gapCount; ++gap) {
+        const int delta = spacing.nextExtra();
+        EXPECT_LE(delta, 0);
+        sum += delta;
+      }
+      ASSERT_EQ(sum, expectedTotal);
+    }
+  }
+}
+
+TEST(JustifySpacing, MaxShrinkRejectsCjkAndNarrowSpaces) {
+  EXPECT_EQ(0, JustifySpacing::maxShrinkForLine(false, 5, 5, 35, 7));
+  EXPECT_EQ(0, JustifySpacing::maxShrinkForLine(true, 5, 4, 28, 7));  // mixed/CJK zero-width gap
+  EXPECT_EQ(0, JustifySpacing::maxShrinkForLine(true, 5, 0, 0, 7));   // pure CJK
+  EXPECT_EQ(0, JustifySpacing::maxShrinkForLine(true, 5, 5, 15, 3));  // narrow < 4 px space
+  EXPECT_EQ(8, JustifySpacing::maxShrinkForLine(true, 5, 5, 35, 7));  // min(35/4=8, 5*2=10)
+  EXPECT_EQ(5, JustifySpacing::maxShrinkForLine(true, 5, 5, 30, 6));  // min(30/4=7, 5*1=5)
+}

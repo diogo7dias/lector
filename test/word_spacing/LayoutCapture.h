@@ -9,7 +9,7 @@
 
 #include "ParsedText.h"
 
-namespace {
+namespace layout_capture {
 struct Line {
   std::vector<std::string> words;
   std::vector<int16_t> x;
@@ -18,14 +18,14 @@ struct Line {
   std::vector<uint16_t> suffix;
   std::vector<uint16_t> dots;
 };
-std::vector<Line> lines;
-const GfxRenderer renderer;
-constexpr int FONT = 0;
-constexpr const char* PROSE =
+inline std::vector<Line> lines;
+inline const GfxRenderer renderer;
+inline constexpr int FONT = 0;
+inline constexpr const char* PROSE =
     "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau";
 
-void layout(const std::string& text, int percent, int width, CssTextAlign align = CssTextAlign::Left,
-            uint8_t dots = GUIDE_DOTS_OFF, bool rtl = false, bool styled = false) {
+inline void layout(const std::string& text, int percent, int width, CssTextAlign align = CssTextAlign::Left,
+                   uint8_t dots = GUIDE_DOTS_OFF, bool rtl = false, bool styled = false) {
   lines.clear();
   BlockStyle style;
   style.alignment = align;
@@ -51,10 +51,11 @@ void layout(const std::string& text, int percent, int width, CssTextAlign align 
   parsed.layoutAndExtractLines(renderer, FONT, width, [](void*, std::unique_ptr<TextBlock>, uint32_t) {}, nullptr);
 }
 
-int rightEdge(const Line& line) {
+inline int rightEdge(const Line& line) {
   int edge = 0;
   for (size_t i = 0; i < line.words.size(); ++i)
     edge = std::max(edge, line.x[i] + renderer.getTextAdvanceX(FONT, line.words[i].c_str(), line.styles[i]));
   return edge;
 }
-}  // namespace
+}  // namespace layout_capture
+using namespace layout_capture;

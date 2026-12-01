@@ -118,6 +118,13 @@ if (parsedSize != fileSize) {
 
 ## `section.bin`
 
+### Version 98
+
+Layout only; the binary layout is unchanged. Justified paragraphs use Knuth-Plass whole-paragraph
+line breaking (gap-normalized cubic badness and conservative inter-word shrink up to 25% of natural
+space width), so cached line breaks and word x positions move on justified text. The partial version
+is 184.
+
 ### Version 93
 
 Layout only; the binary layout is unchanged. A `<blockquote>` whose CSS sets no side margin
