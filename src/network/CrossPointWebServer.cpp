@@ -30,6 +30,7 @@
 #include "RecentBooksStore.h"
 #include "SdCardFontSystem.h"
 #include "SettingsList.h"
+#include "UploadPath.h"
 #include "WebDAVHandler.h"
 #include "WifiCredentialStore.h"
 #include "WsIdleClients.h"
@@ -309,6 +310,42 @@ bool crc32OfFilePrefix(const String& path, const size_t length, uint32_t& outCrc
     resetTaskWatchdogIfSubscribed();
   }
   outCrc = crc ^ 0xFFFFFFFFu;
+  return true;
+}
+
+// Create every missing directory along a validated absolute upload dir path.
+// Rolls back newly created empty directories if a deeper segment fails or hits a regular file.
+bool ensureUploadDirectory(const std::string& dirPath) {
+  if (dirPath.empty() || dirPath == "/") return true;
+  if (Storage.exists(dirPath.c_str())) {
+    HalFile existing = Storage.open(dirPath.c_str());
+    return existing && existing.isDirectory();
+  }
+
+  std::vector<std::string> created;
+  created.reserve(4);
+  size_t pos = 1;
+  while (pos <= dirPath.size()) {
+    const size_t slash = dirPath.find('/', pos);
+    const size_t end = (slash == std::string::npos) ? dirPath.size() : slash;
+    const std::string prefix = dirPath.substr(0, end);
+    resetTaskWatchdogIfSubscribed();
+    if (Storage.exists(prefix.c_str())) {
+      HalFile existing = Storage.open(prefix.c_str());
+      if (!existing || !existing.isDirectory()) {
+        for (auto it = created.rbegin(); it != created.rend(); ++it) Storage.rmdir(it->c_str());
+        return false;
+      }
+    } else {
+      if (!Storage.mkdir(prefix.c_str(), false)) {
+        for (auto it = created.rbegin(); it != created.rend(); ++it) Storage.rmdir(it->c_str());
+        return false;
+      }
+      created.push_back(prefix);
+    }
+    if (slash == std::string::npos) break;
+    pos = slash + 1;
+  }
   return true;
 }
 
@@ -1103,8 +1140,16 @@ void CrossPointWebServer::handleUpload(UploadState& state) const {
     resetTaskWatchdogIfSubscribed();
     noteActivity();  // the body arrives before the middleware runs: wake the radio now
 
+    // Clean up any leftover handle from a previous interrupted transfer.
+    if (state.file) {
+      state.file.close();
+      if (!state.partialPath.isEmpty()) Storage.remove(state.partialPath.c_str());
+    }
+
     state.fileName = upload.filename;
     state.size = 0;
+    state.expectedSize = 0;
+    state.hasExpectedSize = false;
     state.success = false;
     state.error = "";
     uploadStartTime = millis();
@@ -1113,38 +1158,48 @@ void CrossPointWebServer::handleUpload(UploadState& state) const {
     totalWriteTime = 0;
     writeCount = 0;
 
-    if (!FsHelpers::isSafePathComponent(state.fileName)) {
-      state.error = "Invalid file name";
-      LOG_DBG("WEB", "[UPLOAD] Rejected unsafe filename: %s", state.fileName.c_str());
-      return;
-    }
-
     // Get upload path from query parameter (defaults to root if not specified)
     // Note: We use query parameter instead of form data because multipart form
     // fields aren't available until after file upload completes
-    if (server->hasArg("path")) {
-      state.path = normalizeWebPath(server->arg("path"));
-    } else {
-      state.path = "/";
-    }
-    if (WebDAVHandler::isProtectedPath(state.path)) {
-      state.error = "Cannot write to a protected folder";
+    const String rawPath = server->hasArg("path") ? server->arg("path") : String("/");
+    const auto target =
+        upload_path::resolveUploadTarget(std::string_view{rawPath.c_str(), rawPath.length()},
+                                         std::string_view{state.fileName.c_str(), state.fileName.length()});
+    if (target.status != upload_path::Status::Ok) {
+      state.error = upload_path::errorMessage(target.status);
+      LOG_DBG("WEB", "[UPLOAD] Rejected path '%s' / file '%s': %s", rawPath.c_str(), state.fileName.c_str(),
+              state.error.c_str());
       return;
     }
 
+    if (server->hasArg("size")) {
+      const String sizeArg = server->arg("size");
+      if (!upload_path::parseExpectedSize(std::string_view{sizeArg.c_str(), sizeArg.length()}, state.expectedSize)) {
+        state.error = "Invalid file size";
+        LOG_DBG("WEB", "[UPLOAD] Rejected invalid size arg: %s", sizeArg.c_str());
+        return;
+      }
+      state.hasExpectedSize = true;
+    }
+
+    state.path = target.dir.c_str();
+    state.finalPath = target.finalPath.c_str();
+    state.partialPath = target.partialPath.c_str();
+
     LOG_DBG("WEB", "[UPLOAD] START: %s to path: %s", state.fileName.c_str(), state.path.c_str());
     LOG_DBG("WEB", "[UPLOAD] Free heap: %d bytes", ESP.getFreeHeap());
-
-    state.finalPath = state.path;
-    if (!state.finalPath.endsWith("/")) state.finalPath += "/";
-    state.finalPath += state.fileName;
-    state.partialPath = state.finalPath + FsHelpers::PARTIAL_SUFFIX;
 
     // Check if file already exists - SD operations can be slow
     resetTaskWatchdogIfSubscribed();
     if (Storage.exists(state.finalPath.c_str())) {
       state.error = "File already exists: " + state.fileName;
       LOG_DBG("WEB", "[UPLOAD] Collision: %s", state.finalPath.c_str());
+      return;
+    }
+
+    if (!ensureUploadDirectory(target.dir)) {
+      state.error = "Failed to create folder on SD card";
+      LOG_ERR("WEB", "[UPLOAD] Failed to create folder: %s", target.dir.c_str());
       return;
     }
 
@@ -1169,6 +1224,16 @@ void CrossPointWebServer::handleUpload(UploadState& state) const {
       return;
     }
     if (state.file && state.error.isEmpty()) {
+      if (state.hasExpectedSize &&
+          (upload.currentSize > state.expectedSize || state.size > state.expectedSize - upload.currentSize)) {
+        state.bufferPos = 0;
+        state.file.close();
+        Storage.remove(state.partialPath.c_str());
+        state.error = "Upload size mismatch";
+        LOG_ERR("WEB", "[UPLOAD] Overflow: got > %u bytes for %s", static_cast<unsigned>(state.expectedSize),
+                state.finalPath.c_str());
+        return;
+      }
       // Buffer incoming data and flush when buffer is full
       // This reduces SD card write operations and improves throughput
       const uint8_t* data = upload.buf;
@@ -1211,6 +1276,12 @@ void CrossPointWebServer::handleUpload(UploadState& state) const {
         state.error = "Failed to write final data to SD card";
       }
       state.file.close();
+
+      if (state.error.isEmpty() && state.hasExpectedSize && state.size != state.expectedSize) {
+        state.error = "Incomplete upload";
+        LOG_ERR("WEB", "[UPLOAD] Truncated upload: %u of %u bytes for %s", static_cast<unsigned>(state.size),
+                static_cast<unsigned>(state.expectedSize), state.finalPath.c_str());
+      }
 
       // The real name is taken only with every byte written: until here the file
       // browser and the library never saw it.
@@ -2167,52 +2238,42 @@ void CrossPointWebServer::onWebSocketEvent(uint8_t num, WStype_t type, uint8_t* 
 
         if (firstColon > 0 && secondColon > 0) {
           wsUploadFileName = msg.substring(6, firstColon);
-          if (!FsHelpers::isSafePathComponent(wsUploadFileName)) {
-            LOG_DBG("WS", "START rejected: invalid filename '%s'", wsUploadFileName.c_str());
-            wsServer->sendTXT(num, "ERROR:Invalid file name");
-            return;
-          }
-          String sizeToken = msg.substring(firstColon + 1, secondColon);
-          bool sizeValid = sizeToken.length() > 0;
-          int digitStart = (sizeValid && sizeToken[0] == '+') ? 1 : 0;
-          if (digitStart > 0 && sizeToken.length() < 2) sizeValid = false;
-          for (int i = digitStart; i < (int)sizeToken.length() && sizeValid; i++) {
-            if (!isdigit((unsigned char)sizeToken[i])) sizeValid = false;
-          }
-          if (!sizeValid) {
+          const String sizeToken = msg.substring(firstColon + 1, secondColon);
+          if (!upload_path::parseExpectedSize(std::string_view{sizeToken.c_str(), sizeToken.length()}, wsUploadSize)) {
             LOG_DBG("WS", "START rejected: invalid size token '%s'", sizeToken.c_str());
             wsServer->sendTXT(num, "ERROR:Invalid START format");
             return;
           }
-          // toInt() is atol: it clamps at 2 GiB, so a larger file was cut off there and
-          // still reported done. FAT32 holds up to 4 GiB - 1, so parse unsigned and refuse
-          // anything bigger outright.
-          const unsigned long long parsedSize = strtoull(sizeToken.c_str(), nullptr, 10);
-          if (parsedSize > 0xFFFFFFFFull) {
-            wsServer->sendTXT(num, "ERROR:File too large for the SD card (4 GB max)");
+          const String rawPath = msg.substring(secondColon + 1);
+          const auto target =
+              upload_path::resolveUploadTarget(std::string_view{rawPath.c_str(), rawPath.length()},
+                                               std::string_view{wsUploadFileName.c_str(), wsUploadFileName.length()});
+          if (target.status != upload_path::Status::Ok) {
+            LOG_DBG("WS", "START rejected: path '%s' file '%s' (%s)", rawPath.c_str(), wsUploadFileName.c_str(),
+                    upload_path::errorMessage(target.status));
+            wsServer->sendTXT(num, String("ERROR:") + upload_path::errorMessage(target.status));
             return;
           }
-          wsUploadSize = static_cast<size_t>(parsedSize);
-          wsUploadPath = normalizeWebPath(msg.substring(secondColon + 1));
-          if (WebDAVHandler::isProtectedPath(wsUploadPath)) {
-            wsServer->sendTXT(num, "ERROR:Cannot write to a protected folder");
-            return;
-          }
+          wsUploadPath = target.dir.c_str();
           wsUploadReceived = 0;
           wsLastProgressSent = 0;
           wsUploadResumeOffered = 0;
           wsUploadAwaitingSeek = false;
           wsUploadStartTime = millis();
 
-          wsUploadFinalPath = wsUploadPath;
-          if (!wsUploadFinalPath.endsWith("/")) wsUploadFinalPath += "/";
-          wsUploadFinalPath += wsUploadFileName;
-          wsUploadPartialPath = wsUploadFinalPath + FsHelpers::PARTIAL_SUFFIX;
+          wsUploadFinalPath = target.finalPath.c_str();
+          wsUploadPartialPath = target.partialPath.c_str();
 
           resetTaskWatchdogIfSubscribed();
           if (Storage.exists(wsUploadFinalPath.c_str())) {
             LOG_DBG("WS", "Upload collision: %s", wsUploadFinalPath.c_str());
             wsServer->sendTXT(num, "ERROR:File already exists: " + wsUploadFileName);
+            return;
+          }
+
+          if (!ensureUploadDirectory(target.dir)) {
+            LOG_ERR("WS", "Failed to create folder: %s", target.dir.c_str());
+            wsServer->sendTXT(num, "ERROR:Failed to create folder");
             return;
           }
 
@@ -2266,6 +2327,7 @@ void CrossPointWebServer::onWebSocketEvent(uint8_t num, WStype_t type, uint8_t* 
             wsUploadFile.close();
             if (!Storage.rename(wsUploadPartialPath.c_str(), wsUploadFinalPath.c_str())) {
               LOG_ERR("WS", "Could not rename %s to %s", wsUploadPartialPath.c_str(), wsUploadFinalPath.c_str());
+              Storage.remove(wsUploadPartialPath.c_str());
               wsServer->sendTXT(num, "ERROR:Failed to create file");
               return;
             }
@@ -2338,6 +2400,13 @@ void CrossPointWebServer::onWebSocketEvent(uint8_t num, WStype_t type, uint8_t* 
         wsLastProgressSent = wsUploadReceived;
         wsUploadStartTime = millis();
         wsServer->sendTXT(num, "READY");
+      } else if (msg == "CANCEL") {
+        // Explicit cancel from the browser: drop the partial file immediately rather than
+        // keeping a half-written file on the card.
+        if (wsUploadInProgress && num == wsUploadClientNum) {
+          abortWsUpload("WS", false, "cancelled by client");
+        }
+        wsServer->sendTXT(num, "CANCELLED");
       }
       break;
     }
@@ -2387,6 +2456,7 @@ void CrossPointWebServer::onWebSocketEvent(uint8_t num, WStype_t type, uint8_t* 
         // this point the file browser and the library never saw it.
         if (!Storage.rename(wsUploadPartialPath.c_str(), wsUploadFinalPath.c_str())) {
           LOG_ERR("WS", "Could not rename %s to %s", wsUploadPartialPath.c_str(), wsUploadFinalPath.c_str());
+          Storage.remove(wsUploadPartialPath.c_str());
           wsServer->sendTXT(num, "ERROR:Failed to finish file");
           wsLastProgressSent = 0;
           return;

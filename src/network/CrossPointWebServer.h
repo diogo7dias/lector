@@ -38,6 +38,8 @@ class CrossPointWebServer {
     String fileName;
     String path = "/";
     size_t size = 0;
+    size_t expectedSize = 0;
+    bool hasExpectedSize = false;
     bool success = false;
     String error = "";
     /**
