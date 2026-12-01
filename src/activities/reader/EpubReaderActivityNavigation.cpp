@@ -1,4 +1,5 @@
 #include <Epub/Page.h>
+#include <Epub/SyntheticPage.h>
 #include <Epub/blocks/TextBlock.h>
 #include <FsHelpers.h>
 #include <HalStorage.h>
@@ -40,6 +41,7 @@ void EpubReaderActivity::recordJumpOrigin(const bool accepted) {
   pendingPageJump.reset();
   pendingAnchor.clear();
   pendingPercentJump = false;
+  pendingSyntheticJump_.reset();
   pendingOffsetJump.reset();
 }
 
@@ -53,6 +55,7 @@ void EpubReaderActivity::jumpToContentOffset(const int spineIndex, const uint32_
   pendingPageJump.reset();
   pendingAnchor.clear();
   pendingPercentJump = false;
+  pendingSyntheticJump_.reset();
   pendingOffsetJump = offset;
   nextPageNumber = std::max(0, pageHint);
   if (section && currentSpineIndex == spineIndex) {
@@ -126,6 +129,41 @@ void EpubReaderActivity::jumpToPercent(int percent) {
     pendingPercentJump = true;
     section.reset();
   }
+}
+
+void EpubReaderActivity::jumpToSyntheticPage(const uint32_t page1Based) {
+  if (!epub) return;
+
+  const uint32_t bookSize = static_cast<uint32_t>(epub->getBookSize());
+  const uint32_t totalPages = synthetic_page::totalPages(bookSize);
+  if (totalPages == 0 || page1Based < 1 || page1Based > totalPages) return;
+
+  const int spineCount = epub->getSpineItemsCount();
+  if (spineCount <= 0) return;
+
+  const uint32_t targetByte = synthetic_page::byteOffsetForPage(page1Based, bookSize);
+  int targetSpine = epub->getSpineIndexForSize(targetByte + 1);
+  if (targetSpine < 0 || targetSpine >= spineCount) targetSpine = spineCount - 1;
+
+  const uint32_t prevCum =
+      targetSpine > 0 ? static_cast<uint32_t>(epub->getCumulativeSpineItemSize(targetSpine - 1)) : 0;
+  const uint32_t cum = static_cast<uint32_t>(epub->getCumulativeSpineItemSize(targetSpine));
+  const uint32_t spineBytes = cum > prevCum ? cum - prevCum : 0;
+  const uint32_t offsetInSpine = targetByte >= prevCum ? targetByte - prevCum : 0;
+
+  RenderLock lock(*this);
+  recordJumpOrigin(true);
+  clearDeferredReposition();
+  if (section && currentSpineIndex == targetSpine && !section->isBuilding() && !section->isPartial()) {
+    const uint32_t targetVisible =
+        synthetic_page::visibleOffsetInSpine(offsetInSpine, spineBytes, section->totalVisibleChars());
+    section->currentPage = section->getPageForVisibleTextOffset(targetVisible).value_or(0);
+    return;
+  }
+  currentSpineIndex = targetSpine;
+  nextPageNumber = 0;
+  pendingSyntheticJump_ = SyntheticJumpTarget{offsetInSpine, spineBytes};
+  section.reset();
 }
 
 void EpubReaderActivity::pageTurn(bool isForwardTurn, const bool repaint) {
@@ -342,6 +380,7 @@ void EpubReaderActivity::navigateToHref(const std::string& hrefStr, const bool s
     linkLandingPending = savePosition;
     returnHistory.finishReturn(false);
     pendingOffsetJump.reset();
+    pendingSyntheticJump_.reset();
     clearDeferredReposition();
     pendingAnchor = std::move(anchor);
     currentSpineIndex = targetSpineIndex;
@@ -471,6 +510,7 @@ void EpubReaderActivity::restoreSavedPosition() {
     cancelLinkLanding();
     returnHistory.finishReturn(false);
     pendingOffsetJump.reset();
+    pendingSyntheticJump_.reset();
     clearDeferredReposition();
     currentSpineIndex = pos.spineIndex;
     nextPageNumber = pos.pageNumber;

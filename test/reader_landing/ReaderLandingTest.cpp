@@ -47,6 +47,11 @@ TEST(ReaderLanding, DeliberateNavigationOutranksTheResumeOffset) {
   fragment.resumeOffset = true;
   fragment.fragmentAnchor = true;
   EXPECT_EQ(forOffsetLanding(fragment), Anchor::None);
+
+  Pending synthetic = sameChapter();
+  synthetic.resumeOffset = true;
+  synthetic.syntheticJump = true;
+  EXPECT_EQ(forOffsetLanding(synthetic), Anchor::None);
 }
 
 // The reflow anchor names a position in the chapter it was captured in.
@@ -110,6 +115,12 @@ TEST(ReaderLanding, OnlyAPercentJumpNeedsTheWholeChapterLaidOut) {
 TEST(ReaderLanding, ASortesPageNeedsTheWholeChapterLaidOut) {
   Pending pending = sameChapter();
   pending.sortesPage = true;
+  EXPECT_TRUE(needsFullBuild(pending));
+}
+
+TEST(ReaderLanding, ASyntheticJumpNeedsTheWholeChapterLaidOut) {
+  Pending pending = sameChapter();
+  pending.syntheticJump = true;
   EXPECT_TRUE(needsFullBuild(pending));
 }
 

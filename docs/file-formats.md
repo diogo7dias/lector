@@ -118,6 +118,15 @@ if (parsedSize != fileSize) {
 
 ## `section.bin`
 
+### Version 99
+
+Adds `uint32_t totalVisibleChars` to the header right after `pageCount` (before the five LUT
+offsets, growing the header from 45 to 49 bytes). Finalized sections store the spine's total
+visible Unicode codepoint count; suspended partial sections store the codepoints parsed up to
+their watermark. Used to compute font-size-independent synthetic reference page numbers (one
+per 1,024 uncompressed spine bytes) for EPUBs without a printed page-list. The partial version
+is 183.
+
 ### Version 98
 
 Layout only; the binary layout is unchanged. Justified paragraphs use Knuth-Plass whole-paragraph

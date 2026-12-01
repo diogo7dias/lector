@@ -1,4 +1,5 @@
 #include <Epub/Page.h>
+#include <Epub/SyntheticPage.h>
 #include <Epub/blocks/TextBlock.h>
 #include <Epub/converters/DitherUtils.h>
 #include <Epub/parsers/ArxHash.h>
@@ -265,8 +266,34 @@ void EpubReaderActivity::drawBookmarkDogEar() const {
   renderer.drawLine(x0, y0 + DOG_EAR_H - 1, x0 + DOG_EAR_W - 1, y0 + DOG_EAR_H - 1, true);
 }
 
+uint32_t EpubReaderActivity::currentSyntheticPage() const {
+  if (!epub || !section) return 0;
+  const uint32_t bookSize = static_cast<uint32_t>(epub->getBookSize());
+  if (bookSize == 0) return 0;
+  const uint32_t prevCum =
+      currentSpineIndex > 0 ? static_cast<uint32_t>(epub->getCumulativeSpineItemSize(currentSpineIndex - 1)) : 0;
+  const uint32_t cum = static_cast<uint32_t>(epub->getCumulativeSpineItemSize(currentSpineIndex));
+  const uint32_t spineBytes = cum > prevCum ? cum - prevCum : 0;
+  uint32_t visibleOffset = 0;
+  if (currentPageSpineIndex == currentSpineIndex && currentPageVisibleOffset.has_value()) {
+    visibleOffset = *currentPageVisibleOffset;
+  } else if (section->currentPage >= 0 && section->currentPage < static_cast<int>(section->pageCount)) {
+    visibleOffset = section->getVisibleTextOffsetForPage(static_cast<uint16_t>(section->currentPage)).value_or(0);
+  }
+  const uint32_t page =
+      synthetic_page::pageNumber(prevCum, spineBytes, bookSize, visibleOffset, section->estimatedTotalVisibleChars());
+  if (page > 0) lastSyntheticPage_ = page;
+  return page;
+}
+
 const char* EpubReaderActivity::printedPageLabel() const {
-  if (!hasPageList_ || !section) return nullptr;
+  if (!section) return nullptr;
+  if (!hasPageList_) {
+    const uint32_t page = currentSyntheticPage();
+    if (page == 0) return nullptr;
+    snprintf(syntheticPageBuf_, sizeof(syntheticPageBuf_), "%lu", static_cast<unsigned long>(page));
+    return syntheticPageBuf_;
+  }
   // Resolving anchors opens the section's anchor map, so this runs once per section and once
   // more when its build settles (anchors past the build watermark are unknown until then).
   if (printedMarksStale_ || section->isBuilding() != printedMarksBuilding_) {

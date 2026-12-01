@@ -185,7 +185,10 @@ namespace {
 // v98: Knuth-Plass whole-paragraph line breaking for justified text (gap-normalized cubic
 //      badness and conservative inter-word shrink). Binary layout is unchanged; cached line
 //      breaks and word x positions change on justified paragraphs.
-constexpr uint8_t SECTION_FILE_VERSION = 98;
+// v99: section header adds uint32_t totalVisibleChars right after pageCount (45 -> 49 bytes)
+//      so synthetic reference page numbers map visible-text offsets stably across font sizes
+//      without scanning or storing a second table in RAM.
+constexpr uint8_t SECTION_FILE_VERSION = 99;
 // Written into the version field while a build is in progress; patched to
 // SECTION_FILE_VERSION only when the build is finalized. An abandoned /
 // crash-interrupted .bin therefore carries version 0, which loadSectionFile rejects
@@ -209,7 +212,7 @@ constexpr uint32_t HEADER_SIZE =
     sizeof(uint16_t) * 2 /*viewport*/ + sizeof(uint8_t) /*embeddedStyle*/ + sizeof(uint8_t) /*imageRendering*/ +
     sizeof(bool) /*focusReading*/ + sizeof(uint8_t) /*guideDotsMode*/ + sizeof(uint8_t) /*paragraphIndentSpaces*/ +
     sizeof(int8_t) /*characterSpacing*/ + sizeof(bool) /*keepHeadingsWithText*/ + sizeof(uint16_t) /*pageCount*/ +
-    sizeof(uint32_t) * 5 /*LUT offsets*/;
+    sizeof(uint32_t) /*totalVisibleChars*/ + sizeof(uint32_t) * 5 /*LUT offsets*/;
 // The header ends with the patched-later fields, in this order. Named once so a seek
 // never re-derives its offset from the end of the header by hand.
 constexpr uint32_t PAGE_LUT_FIELD = HEADER_SIZE - sizeof(uint32_t) * 5;
@@ -217,7 +220,8 @@ constexpr uint32_t ANCHOR_MAP_FIELD = HEADER_SIZE - sizeof(uint32_t) * 4;
 constexpr uint32_t PARAGRAPH_LUT_FIELD = HEADER_SIZE - sizeof(uint32_t) * 3;
 constexpr uint32_t LI_LUT_FIELD = HEADER_SIZE - sizeof(uint32_t) * 2;
 constexpr uint32_t VISIBLE_LUT_FIELD = HEADER_SIZE - sizeof(uint32_t);
-constexpr uint32_t PAGE_COUNT_FIELD = PAGE_LUT_FIELD - sizeof(uint16_t);
+constexpr uint32_t TOTAL_VISIBLE_CHARS_FIELD = PAGE_LUT_FIELD - sizeof(uint32_t);
+constexpr uint32_t PAGE_COUNT_FIELD = TOTAL_VISIBLE_CHARS_FIELD - sizeof(uint16_t);
 
 // Reads the version byte at the file start. True for a finished layout, and for a
 // suspended build too when the caller passes `partial` (which then says which it was).

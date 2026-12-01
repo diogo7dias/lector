@@ -1,4 +1,5 @@
 #include <Epub/Page.h>
+#include <Epub/SyntheticPage.h>
 #include <Epub/blocks/TextBlock.h>
 #include <GfxRenderer.h>
 #include <HalStorage.h>
@@ -339,6 +340,13 @@ bool EpubReaderActivity::openSectionForRender(const ReaderRenderSpec& renderSpec
     // Apply the pending percent jump now that we know the new section's page count.
     section->currentPage = reader_landing::percentPage(pendingSpineProgress, section->pageCount);
     pendingPercentJump = false;
+  }
+
+  if (pendingSyntheticJump_.has_value() && section->pageCount > 0) {
+    const uint32_t targetVisible = synthetic_page::visibleOffsetInSpine(
+        pendingSyntheticJump_->offsetInSpine, pendingSyntheticJump_->spineBytes, section->totalVisibleChars());
+    section->currentPage = section->getPageForVisibleTextOffset(targetVisible).value_or(0);
+    pendingSyntheticJump_.reset();
   }
 
   if (pendingParagraphScan_.has_value() && section->pageCount > 0) {

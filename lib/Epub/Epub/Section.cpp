@@ -73,12 +73,12 @@ void Section::writeSectionFileHeader(const ReaderRenderSpec& spec) {
   static_assert(HEADER_SIZE == sizeof(SECTION_FILE_VERSION) + sizeof(spec.fontId) + sizeof(spec.lineCompression) +
                                    sizeof(spec.extraParagraphSpacing) + sizeof(spec.wordSpacing) +
                                    sizeof(spec.paragraphAlignment) + sizeof(spec.viewportWidth) +
-                                   sizeof(spec.viewportHeight) + sizeof(pageCount) + sizeof(spec.embeddedStyle) +
-                                   sizeof(spec.imageRendering) + sizeof(spec.focusReadingEnabled) +
-                                   sizeof(spec.guideDotsMode) + sizeof(spec.paragraphIndentSpaces) +
-                                   sizeof(spec.characterSpacing) + sizeof(spec.keepHeadingsWithText) +
-                                   sizeof(uint32_t) + sizeof(uint32_t) + sizeof(uint32_t) + sizeof(uint32_t) +
-                                   sizeof(uint32_t),
+                                   sizeof(spec.viewportHeight) + sizeof(pageCount) + sizeof(totalVisibleChars_) +
+                                   sizeof(spec.embeddedStyle) + sizeof(spec.imageRendering) +
+                                   sizeof(spec.focusReadingEnabled) + sizeof(spec.guideDotsMode) +
+                                   sizeof(spec.paragraphIndentSpaces) + sizeof(spec.characterSpacing) +
+                                   sizeof(spec.keepHeadingsWithText) + sizeof(uint32_t) + sizeof(uint32_t) +
+                                   sizeof(uint32_t) + sizeof(uint32_t) + sizeof(uint32_t),
                 "Header size mismatch");
   // Written as the incomplete sentinel; finalizeBuild() patches it to
   // SECTION_FILE_VERSION as the last step, committing the file.
@@ -98,6 +98,7 @@ void Section::writeSectionFileHeader(const ReaderRenderSpec& spec) {
   serialization::writePod(file, spec.characterSpacing);
   serialization::writePod(file, spec.keepHeadingsWithText);
   serialization::writePod(file, pageCount);  // Placeholder for page count (will be initially 0, patched later)
+  serialization::writePod(file, static_cast<uint32_t>(0));  // Placeholder for total visible chars (patched later)
   serialization::writePod(file, static_cast<uint32_t>(0));  // Placeholder for LUT offset (patched later)
   serialization::writePod(file, static_cast<uint32_t>(0));  // Placeholder for anchor map offset (patched later)
   serialization::writePod(file, static_cast<uint32_t>(0));  // Placeholder for paragraph LUT offset (patched later)
@@ -152,7 +153,7 @@ bool Section::loadSectionFile(const ReaderRenderSpec& spec) {
     }
   }
 
-  if (!serialization::readPod(file, pageCount)) {
+  if (!serialization::readPod(file, pageCount) || !serialization::readPod(file, totalVisibleChars_)) {
     file.close();
     LOG_ERR("SCT", "Deserialization failed: unreadable page count");
     clearCache();

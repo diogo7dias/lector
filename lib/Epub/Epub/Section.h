@@ -96,6 +96,8 @@ class Section {
   // Parse watermark from the partial's trailer, for estimating the total page count.
   uint32_t partialBytesConsumed_ = 0;
   uint32_t partialTotalBytes_ = 0;
+  // Visible Unicode codepoint count of this spine (exact when finalized; watermark when partial).
+  uint32_t totalVisibleChars_ = 0;
   // Set when onPageComplete could not write a page. The page callback cannot abort the
   // parser, so it records the failure here and buildSomeMore bails on the next step
   // instead of grinding out the whole chapter and only rejecting it at commit time.
@@ -107,7 +109,7 @@ class Section {
   bool finalizeBuild();
   // Write the LUTs/anchor map (and, for a partial, the watermark trailer), patch the
   // header, stamp the version byte, and swap the tmp .bin over filePath.
-  bool commitBuildFile(uint8_t version, uint32_t bytesConsumed, uint32_t totalBytes);
+  bool commitBuildFile(uint8_t version, uint32_t totalVisibleChars, uint32_t bytesConsumed, uint32_t totalBytes);
   // Builds write here and are swapped over filePath only on commit, so a prior
   // partial/finalized file stays readable while a rebuild is in progress.
   std::string binTmpPath() const { return filePath + ".part"; }
@@ -153,6 +155,10 @@ class Section {
   // estimate (pages so far scaled by totalBytes/bytesConsumed, damped by an EMA) while a giant spine
   // is still building, so "page X of Y" / progress don't read off the small build watermark.
   uint16_t estimatedTotalPages() const;
+  // Exact total visible Unicode codepoints in this spine once finalized (0 before commit or on image-only spines).
+  uint32_t totalVisibleChars() const { return totalVisibleChars_; }
+  // Best-known total visible codepoints: exact once finalized, or scaled from HTML byte progress mid-build.
+  uint32_t estimatedTotalVisibleChars() const;
   void abandonBuild();
   // Persist an in-progress build as a partial section file (version sentinel + LUTs +
   // watermark trailer) instead of discarding it, so the next open of this spine can show

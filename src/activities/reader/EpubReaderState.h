@@ -76,6 +76,8 @@ struct EpubReaderState {
   mutable std::vector<PrintedMark> printedMarks_;
   mutable bool printedMarksStale_ = true;
   mutable bool printedMarksBuilding_ = false;
+  mutable char syntheticPageBuf_[12] = {};
+  mutable uint32_t lastSyntheticPage_ = 0;
   bool hasPageList_ = false;
   bool prefsCustom_ = false;
   int currentSpineIndex = 0;
@@ -137,6 +139,13 @@ struct EpubReaderState {
   bool pendingPercentJump = false;
   // Normalized 0.0-1.0 progress within the target spine item, computed from book percentage.
   float pendingSpineProgress = 0.0f;
+  // Pending Go to Page synthetic jump: byte offset inside the target spine, resolved to a
+  // visible-codepoint offset once the spine's totalVisibleChars() is known.
+  struct SyntheticJumpTarget {
+    uint32_t offsetInSpine;
+    uint32_t spineBytes;
+  };
+  std::optional<SyntheticJumpTarget> pendingSyntheticJump_;
   bool pendingScreenshot = false;
   bool pendingSyncSaveError = false;
   // Consecutive page-load failures. Each failure drops the section and rebuilds on the next render,

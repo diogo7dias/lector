@@ -275,6 +275,7 @@ void EpubReaderActivity::render(RenderLock&& lock) {
       // meant for a laid-out chapter must not fire in whatever chapter loads next either.
       section->currentPage = 0;
       pendingPercentJump = false;
+      pendingSyntheticJump_.reset();
       pendingParagraphScan_.reset();
     }
     returnHistory.finishReturn(false);
