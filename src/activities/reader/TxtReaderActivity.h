@@ -9,6 +9,7 @@
 #include "ReaderPrefs.h"
 #include "ReaderProgressSaveDebouncer.h"
 #include "ReaderUtils.h"
+#include "ReadingTime.h"
 #include "SimpleReaderShortcut.h"
 #include "TxtBookActivity.h"
 #include "components/OptionPopup.h"
@@ -55,6 +56,8 @@ class TxtReaderActivity final : public TxtBookActivity {
   OptionPopup settingsPopup;
   // Status bar only, this sitting: forward turns ("+N").
   int sessionPages = 0;
+  reading_time::Tracker readingTime;
+  int64_t todayBaseSeconds_ = -1;
   // Pages-to-paragraph answer for page paraPagesFor (-1 = none), kept so a redraw of
   // the same page does not re-read the file. Reset whenever the page index changes.
   mutable int paraPagesFor = -1;

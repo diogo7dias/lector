@@ -65,6 +65,10 @@ void collectStatusBarSlots(const StatusBarBlock& sb, bool top, std::string slots
       {sb.chapterNumPos, "Ch 2/14"},
       {sb.sessionPagesPos, "+8"},
       {sb.paraPagesPos, ">P.0"},
+      {sb.chapterTimePos, "C:12m"},
+      {sb.bookTimePos, "B:3h05"},
+      {sb.sessionTimePos, "+14m"},
+      {sb.todayTimePos, "T:42m"},
       {sb.bookTitlePos, I18N.get(StrId::STR_BOOK_TITLE)},
       {sb.authorPos, I18N.get(StrId::STR_AUTHOR)},
   };

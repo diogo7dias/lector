@@ -3,6 +3,7 @@
 #include <Epub/Page.h>
 #include <FontCacheManager.h>
 #include <GfxRenderer.h>
+#include <HalClock.h>
 #include <HalStorage.h>
 #include <I18n.h>
 #include <Logging.h>
@@ -49,6 +50,12 @@ void MarkdownReaderActivity::onEnter() {
   ReaderUtils::applyOrientation(renderer, SETTINGS.orientation);
   txt_->setupCacheDir();
   loadReaderPrefs();
+  book_progress::Marker savedMarker;
+  if (book_progress::readForCacheDir(txt_->getCachePath(), savedMarker)) {
+    readingTime_.seed(savedMarker.paceDeciSec);
+  }
+  todayBaseSeconds_ = reading_time::todayBaseSeconds(APP_STATE.todayReadDay, APP_STATE.todayReadSeconds,
+                                                     halClock.localDateKey(SETTINGS.clockTimezone, SETTINGS.clockDst));
   sdFontSystem.ensureLoadedFor(renderer, prefs_.sdFontFamilyName, prefs_.fontPointSize);
 
   const auto filePath = txt_->getPath();
@@ -71,9 +78,12 @@ void MarkdownReaderActivity::onExit() {
     book_progress::Marker marker;
     marker.percent = static_cast<uint8_t>(pct);
     marker.readOrder = ++APP_STATE.readOrderCounter;
+    marker.paceDeciSec = readingTime_.paceDeciSec();
     book_progress::write(txt_->getCachePath(), marker);
-    APP_STATE.saveToFile();
   }
+  reading_time::mergeToday(APP_STATE.todayReadDay, APP_STATE.todayReadSeconds,
+                           halClock.localDateKey(SETTINGS.clockTimezone, SETTINGS.clockDst),
+                           readingTime_.sessionSeconds());
 
   section_.reset();
   APP_STATE.readerActivityLoadCount = 0;
@@ -125,6 +135,7 @@ void MarkdownReaderActivity::initializeReader() {
   totalPages_ = section_->pageCount();
   loadProgress();
   initialized_ = true;
+  readingTime_.anchorIfUnset(millis());
 }
 
 void MarkdownReaderActivity::relayoutPreservingPercent() {
@@ -167,15 +178,18 @@ void MarkdownReaderActivity::loop() {
 void MarkdownReaderActivity::pageTurn(const bool forward) {
   if (!forward) {
     if (currentPage_ == 0) return;
+    readingTime_.onTurn(millis(), false);
     currentPage_--;
     requestUpdate();
     return;
   }
   if (currentPage_ < totalPages_ - 1) {
     if (sessionPages_ < std::numeric_limits<int>::max()) ++sessionPages_;
+    readingTime_.onTurn(millis(), true);
     currentPage_++;
     requestUpdate();
   } else {
+    readingTime_.onTurn(millis(), true);
     onGoHome();
   }
 }
@@ -200,6 +214,7 @@ void MarkdownReaderActivity::jumpToAdjacentHeading(const bool forward) {
     }
   }
   if (target < 0 || target >= totalPages_) return;
+  readingTime_.onJump(millis());
   currentPage_ = target;
   pagesUntilFullRefresh_ = 0;
   requestUpdate();
@@ -274,7 +289,24 @@ void MarkdownReaderActivity::renderStatusBar() const {
   d.bookPercent = reading_percent::pagePercent(currentPage_, totalPages_);
   d.bookTitle = txt_->getTitle();
   d.sessionPages = sessionPages_;
+  d.sessionMinutes = readingTime_.sessionMinutes();
+  d.todayMinutes = reading_time::todayMinutes(todayBaseSeconds_, readingTime_.sessionSeconds());
   const StatusBarBlock sb = statusBarOf(prefs_);
+  if (sb.bookTimePos != CrossPointSettings::SB_ANCHOR_OFF ||
+      (hasToc && sb.chapterTimePos != CrossPointSettings::SB_ANCHOR_OFF)) {
+    const int32_t msPerPage = readingTime_.msPerPage();
+    d.bookMinutesLeft = reading_time::minutesFor(std::max(0, totalPages_ - currentPage_ - 1), msPerPage);
+    if (hasToc) {
+      int nextHeadingPage = totalPages_;
+      for (const auto& entry : section_->toc()) {
+        if (entry.pageIndex > currentPage_) {
+          nextHeadingPage = entry.pageIndex;
+          break;
+        }
+      }
+      d.chapterMinutesLeft = reading_time::minutesFor(std::max(0, nextHeadingPage - currentPage_ - 1), msPerPage);
+    }
+  }
   renderer.setPaperbackLook(prefs_.paperbackLookStatus);
   GUI.drawStatusBarV2(renderer, d, sb);
   renderer.setPaperbackLook(false);

@@ -1,0 +1,4 @@
+add_executable(reading_time_test ReadingTimeTest.cpp)
+target_include_directories(reading_time_test PRIVATE ${REPO_ROOT}/src/activities/reader)
+target_link_libraries(reading_time_test PRIVATE GTest::gtest_main crosspoint_test_common)
+gtest_discover_tests(reading_time_test)

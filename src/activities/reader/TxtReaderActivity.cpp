@@ -4,6 +4,7 @@
 #include <Epub/PageVerticalAlignment.h>
 #include <FontCacheManager.h>
 #include <GfxRenderer.h>
+#include <HalClock.h>
 #include <HalStorage.h>
 #include <I18n.h>
 #include <LibraryBuilder.h>
@@ -46,6 +47,12 @@ void TxtReaderActivity::onEnter() {
 
   txt->setupCacheDir();
   loadReaderPrefs();
+  book_progress::Marker savedMarker;
+  if (book_progress::readForCacheDir(txt->getCachePath(), savedMarker)) {
+    readingTime.seed(savedMarker.paceDeciSec);
+  }
+  todayBaseSeconds_ = reading_time::todayBaseSeconds(APP_STATE.todayReadDay, APP_STATE.todayReadSeconds,
+                                                     halClock.localDateKey(SETTINGS.clockTimezone, SETTINGS.clockDst));
 
   // Only one SD font size is resident at a time; make it this book's font. A family that
   // has left the card falls back to built-in and persists nothing.
@@ -87,11 +94,14 @@ void TxtReaderActivity::onExit() {
     book_progress::Marker marker;
     marker.percent = static_cast<uint8_t>(pct);
     marker.readOrder = ++APP_STATE.readOrderCounter;
+    marker.paceDeciSec = readingTime.paceDeciSec();
     book_progress::write(txt->getCachePath(), marker);
     library::updateRecordProgress(library::libraryIndexPath(), txt->getPath().c_str(), marker.percent,
                                   marker.readOrder);
-    APP_STATE.saveToFile();
   }
+  reading_time::mergeToday(APP_STATE.todayReadDay, APP_STATE.todayReadSeconds,
+                           halClock.localDateKey(SETTINGS.clockTimezone, SETTINGS.clockDst),
+                           readingTime.sessionSeconds());
 
   pageOffsets.clear();
   currentPageLines.clear();
@@ -211,15 +221,18 @@ void TxtReaderActivity::pageTurn(const bool forward) {
 
   if (!forward) {
     if (currentPage == 0) return;
+    readingTime.onTurn(millis(), false);
     currentPage--;
     requestUpdate();
     return;
   }
   if (currentPage < totalPages - 1) {
     if (sessionPages < std::numeric_limits<int>::max()) ++sessionPages;
+    readingTime.onTurn(millis(), true);
     currentPage++;
     requestUpdate();
   } else {
+    readingTime.onTurn(millis(), true);
     currentPage = totalPages;  // sentinel: show End of Book screen
     requestUpdate();
   }
@@ -229,6 +242,7 @@ void TxtReaderActivity::skipPages(const int delta) {
   if (totalPages <= 0) return;
   const int target = std::clamp(currentPage + delta, 0, totalPages - 1);
   if (target == currentPage) return;
+  readingTime.onJump(millis());
   currentPage = target;
   requestUpdate();
 }
@@ -287,6 +301,7 @@ void TxtReaderActivity::initializeReader() {
   }
 
   initialized = true;
+  readingTime.anchorIfUnset(millis());
 }
 
 void TxtReaderActivity::render(RenderLock&&) {
@@ -431,9 +446,14 @@ void TxtReaderActivity::renderStatusBar() const {
   d.bookTitle = txt->getTitle();
   d.readingFontId = cachedFontId;
   d.sessionPages = sessionPages;
+  d.sessionMinutes = readingTime.sessionMinutes();
+  d.todayMinutes = reading_time::todayMinutes(todayBaseSeconds_, readingTime.sessionSeconds());
   const StatusBarBlock sb = effectiveStatusBar(statusBarOf(prefs_), SETTINGS.calmMode != 0);
   // Costs a file read only when the item is on, as in the EPUB reader.
   if (sb.paraPagesPos != CrossPointSettings::SB_ANCHOR_OFF) d.paragraphPagesLeft = pagesUntilNextParagraph();
+  if (sb.bookTimePos != CrossPointSettings::SB_ANCHOR_OFF) {
+    d.bookMinutesLeft = reading_time::minutesFor(std::max(0, totalPages - currentPage - 1), readingTime.msPerPage());
+  }
   // Paperback Look (status bar): thicken only status-bar glyphs, then reset.
   renderer.setPaperbackLook(prefs_.paperbackLookStatus);
   GUI.drawStatusBarV2(renderer, d, sb);

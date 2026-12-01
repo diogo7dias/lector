@@ -140,6 +140,43 @@ TEST_F(SortesTest, ProgressReadRecoversTheTempACutSaveLeftBehind) {
   EXPECT_TRUE(std::filesystem::exists(Storage.resolve(dir + "/progress.bin.tmp")));
 }
 
+TEST_F(SortesTest, BookProgressPersistsPaceAndKeepsLegacyRecordsReadable) {
+  const std::string dir = "/.crosspoint/epub_pace";
+  // Legacy 1-byte and 5-byte records decode with paceDeciSec = 0.
+  put(dir + "/percent.bin", std::string("\x2a", 1));
+  book_progress::Marker loaded;
+  ASSERT_TRUE(book_progress::readForCacheDir(dir, loaded));
+  EXPECT_EQ(loaded.percent, 42u);
+  EXPECT_EQ(loaded.readOrder, 0u);
+  EXPECT_EQ(loaded.paceDeciSec, 0u);
+
+  put(dir + "/percent.bin", std::string("\x2a\x09\x00\x00\x00", 5));
+  ASSERT_TRUE(book_progress::readForCacheDir(dir, loaded));
+  EXPECT_EQ(loaded.percent, 42u);
+  EXPECT_EQ(loaded.readOrder, 9u);
+  EXPECT_EQ(loaded.paceDeciSec, 0u);
+
+  // Writing a pace persists it in the 7-byte marker and skips identical rewrites.
+  book_progress::Marker saved{55, 12, 435};
+  ASSERT_TRUE(book_progress::write(dir, saved));
+  ASSERT_TRUE(book_progress::readForCacheDir(dir, loaded));
+  EXPECT_EQ(loaded.percent, 55u);
+  EXPECT_EQ(loaded.readOrder, 12u);
+  EXPECT_EQ(loaded.paceDeciSec, 435u);
+
+  const int mutationsBefore = Storage.mutations;
+  ASSERT_TRUE(book_progress::write(dir, saved));
+  EXPECT_EQ(Storage.mutations, mutationsBefore);
+
+  // Non-reader writes (paceDeciSec = 0) preserve an existing learned pace.
+  book_progress::Marker markRead{100, 13, 0};
+  ASSERT_TRUE(book_progress::write(dir, markRead));
+  ASSERT_TRUE(book_progress::readForCacheDir(dir, loaded));
+  EXPECT_EQ(loaded.percent, 100u);
+  EXPECT_EQ(loaded.readOrder, 13u);
+  EXPECT_EQ(loaded.paceDeciSec, 435u);
+}
+
 TEST(SortesRandom, RejectsBiasedTailAndReturnsRealPageIndices) {
   static int calls;
   calls = 0;

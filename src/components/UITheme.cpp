@@ -114,7 +114,7 @@ bool sbBandHasText(const StatusBarBlock& sb, bool top, bool hasChapters) {
   } items[] = {STATUS_BAR_ITEMS(SB_BAND_ITEM)};
 #undef SB_BAND_ITEM
   for (int i = 0; i < statusbar::kItemCount; i++) {
-    if (i == statusbar::Clock && !clockAvailable) continue;
+    if ((i == statusbar::Clock || i == statusbar::TodayTime) && !clockAvailable) continue;
     if (!sbItemOn(items[i].anchor, items[i].chapterOnly, hasChapters)) continue;
     if (top ? sbAnchorTop(items[i].anchor) : sbAnchorBottom(items[i].anchor)) return true;
   }

@@ -29,6 +29,8 @@ void CrossPointState::toJson(JsonDocument& doc) const {
   doc["sleepCursorSeededCount"] = sleepCursorSeededCount;
   doc["sleepCursorSeeded"] = sleepCursorSeeded;
   doc["sleepFreshNext"] = sleepFreshNext;
+  doc["todayReadDay"] = todayReadDay;
+  doc["todayReadSeconds"] = todayReadSeconds;
 }
 
 bool CrossPointState::fromJson(JsonVariantConst doc) {
@@ -63,5 +65,7 @@ bool CrossPointState::fromJson(JsonVariantConst doc) {
   sleepCursorSeededCount = doc["sleepCursorSeededCount"] | static_cast<uint32_t>(0);
   sleepCursorSeeded = doc["sleepCursorSeeded"] | false;
   sleepFreshNext = doc["sleepFreshNext"] | static_cast<uint32_t>(0);
+  todayReadDay = doc["todayReadDay"] | static_cast<uint32_t>(0);
+  todayReadSeconds = doc["todayReadSeconds"] | static_cast<uint32_t>(0);
   return true;
 }

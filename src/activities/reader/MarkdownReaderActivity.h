@@ -10,6 +10,7 @@
 #include "ReaderPrefs.h"
 #include "ReaderProgressSaveDebouncer.h"
 #include "ReaderUtils.h"
+#include "ReadingTime.h"
 #include "SimpleReaderShortcut.h"
 #include "TxtBookActivity.h"
 #include "components/OptionPopup.h"
@@ -22,6 +23,8 @@ class MarkdownReaderActivity final : public TxtBookActivity {
   int totalPages_ = 0;
   int pagesUntilFullRefresh_ = 0;
   int sessionPages_ = 0;
+  reading_time::Tracker readingTime_;
+  int64_t todayBaseSeconds_ = -1;
   bool initialized_ = false;
   bool quietBuild_ = false;
 

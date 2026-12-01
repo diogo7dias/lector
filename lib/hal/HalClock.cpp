@@ -102,6 +102,17 @@ bool HalClock::localMinutes(uint16_t& minutes, const uint8_t zone, const uint8_t
   return true;
 }
 
+uint32_t HalClock::localDateKey(const uint8_t zone, const uint8_t dst) const {
+  uint16_t year;
+  uint8_t month, day, hour, minute;
+  if (!getDateTime(year, month, day, hour, minute)) return 0;
+  const int64_t utc = clock_zones::utcSeconds(year, month, day, hour, minute);
+  const time_t local = static_cast<time_t>(utc + clock_zones::offsetMinutes(zone, dst, utc) * 60);
+  struct tm t{};
+  gmtime_r(&local, &t);
+  return static_cast<uint32_t>((t.tm_year + 1900) * 10000 + (t.tm_mon + 1) * 100 + t.tm_mday);
+}
+
 bool HalClock::formatTime(char* buf, size_t bufSize, const bool use12Hour, const uint8_t zone,
                           const uint8_t dst) const {
   if (bufSize < (use12Hour ? 9u : 6u)) return false;

@@ -78,6 +78,12 @@ class CrossPointState : public PersistableStore<CrossPointState> {
   bool sleepCursorSeeded = false;
   uint32_t sleepFreshNext = 0;
 
+  // Daily active reading time for the "Time Read Today" status bar slot. Saved on reader
+  // exit alongside the rest of state.json (never per minute). todayReadDay is YYYYMMDD in
+  // the user's local zone (0 = unset).
+  uint32_t todayReadDay = 0;
+  uint32_t todayReadSeconds = 0;
+
   static const char* getFilePath() { return "/.crosspoint/state.json"; }
   void toJson(JsonDocument& doc) const;
   bool fromJson(JsonVariantConst doc);

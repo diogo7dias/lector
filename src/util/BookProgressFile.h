@@ -26,16 +26,22 @@
 namespace book_progress {
 
 struct Marker {
-  uint8_t percent = 0;     // 0-100; 100 means the book is finished
-  uint32_t readOrder = 0;  // higher was read more recently; 0 = unknown
+  uint8_t percent = 0;       // 0-100; 100 means the book is finished
+  uint32_t readOrder = 0;    // higher was read more recently; 0 = unknown
+  uint16_t paceDeciSec = 0;  // rolling reading pace in 0.1 s/page; 0 = unknown
 };
 
 // Writes the marker into `<cacheDir>/percent.bin`. Does nothing, reporting success, when
 // the cache directory is empty, so a caller need not special-case a format with no cache.
+// When `marker.paceDeciSec` is 0 and an existing record carries a non-zero pace, that pace
+// is preserved so non-reader updates (Mark Read, recents backfill) do not wipe it.
 bool write(const std::string& cacheDir, const Marker& marker);
 
 // Removes `<cacheDir>/percent.bin` if it exists. Returns true when removed or already absent.
 bool remove(const std::string& cacheDir);
+
+// Reads the marker from `<cacheDir>/percent.bin`. Returns false when missing or unreadable.
+bool readForCacheDir(const std::string& cacheDir, Marker& markerOut);
 
 // Reads the marker for the book at `bookPath`. Returns false when the book has no cache
 // directory, no marker, or an unreadable one — all of which mean "draw no badge".

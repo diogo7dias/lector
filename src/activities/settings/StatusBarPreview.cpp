@@ -29,6 +29,10 @@ void renderPreview(GfxRenderer& renderer, const Rect& bounds, const StatusBarBlo
   d.chapterPercent = 30;
   d.sessionPages = 8;
   d.paragraphPagesLeft = 2;
+  d.chapterMinutesLeft = 12;
+  d.bookMinutesLeft = 185;
+  d.sessionMinutes = 14;
+  d.todayMinutes = 42;
   d.bookTitle = tr(STR_BOOK_TITLE);
   d.chapterTitle = tr(STR_PREVIEW_HEADING);
   d.author = tr(STR_AUTHOR);

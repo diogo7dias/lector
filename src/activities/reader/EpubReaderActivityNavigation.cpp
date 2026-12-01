@@ -45,6 +45,7 @@ void EpubReaderActivity::recordJumpOrigin(const bool accepted) {
 
 void EpubReaderActivity::jumpToContentOffset(const int spineIndex, const uint32_t offset, const int pageHint) {
   // Caller holds RenderLock. Bookmarks and Return share the same incremental landing path.
+  if (!sortesMode) readingTime.onJump(millis());
   clearLinkStack();
   clearDeferredReposition();
   pendingOrdinalAnchor_.reset();
@@ -117,6 +118,7 @@ void EpubReaderActivity::jumpToPercent(int percent) {
   // Reset state so render() reloads and repositions on the target spine.
   {
     RenderLock lock(*this);
+    if (!sortesMode) readingTime.onJump(millis());
     recordJumpOrigin();
     clearDeferredReposition();
     currentSpineIndex = targetSpineIndex;
@@ -143,6 +145,7 @@ void EpubReaderActivity::pageTurn(bool isForwardTurn, const bool repaint) {
   // when a spine change drops the section.
   RenderLock lock(*this);
   if (!sortesMode && isForwardTurn && sessionPages < std::numeric_limits<int>::max()) ++sessionPages;
+  if (!sortesMode) readingTime.onTurn(millis(), isForwardTurn);
   returnHistory.finishReturn(false);
   pendingOffsetJump.reset();
   clearDeferredReposition();
@@ -187,6 +190,7 @@ void EpubReaderActivity::skipChapter(const bool forward) {
   RenderLock lock(*this);
   if (forward) {
     if (currentSpineIndex >= epub->getSpineItemsCount()) return;
+    if (!sortesMode) readingTime.onJump(millis());
     recordJumpOrigin();
     clearDeferredReposition();
     currentSpineIndex++;
@@ -194,10 +198,12 @@ void EpubReaderActivity::skipChapter(const bool forward) {
     section.reset();
   } else {
     if (section->currentPage > 0) {
+      if (!sortesMode) readingTime.onJump(millis());
       recordJumpOrigin();
       clearDeferredReposition();
       section->currentPage = 0;
     } else if (currentSpineIndex > 0) {
+      if (!sortesMode) readingTime.onJump(millis());
       recordJumpOrigin();
       clearDeferredReposition();
       currentSpineIndex--;
@@ -322,6 +328,7 @@ void EpubReaderActivity::navigateToHref(const std::string& hrefStr, const bool s
 
   {
     RenderLock lock(*this);
+    if (!sortesMode) readingTime.onJump(millis());
     // The previous link's landing may have been published after this pass applied it.
     applyLinkLanding();
     if (savePosition) {
