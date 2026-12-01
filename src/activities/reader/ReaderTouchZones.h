@@ -23,14 +23,57 @@ enum class TapZoneLayout : uint8_t { RightHanded = 0, LeftHanded = 1, TopBottom 
 
 enum class TapAction : uint8_t { None, Prev, Next, Menu };
 
-// Top-right corner tap target on touch boards to toggle a bookmark on the current page.
-// Generous enough for a thumb around the 16x22 px dog-ear without invading the reading area.
+enum class Corner : uint8_t { None = 0, TopLeft, TopRight, BottomLeft, BottomRight };
+enum class EdgeSwipe : uint8_t { None = 0, LeftInward, RightInward };
+
+// Corner tap target on touch boards (72x72 px, clamped to W/4 x H/4 on tiny screens).
+// Generous enough for a thumb around the 16x22 px dog-ear without invading the reading area
+// or the centre menu third in any orientation.
 constexpr int BOOKMARK_CORNER_W = 72;
 constexpr int BOOKMARK_CORNER_H = 72;
 
+// Outer horizontal strip width (percent of screen width) for left/right inward edge swipes.
+// Matches ReaderEdgeSlider::EDGE_STRIP_PERCENT so vertical drags adjust light while horizontal
+// inward drags/flicks fire the bound edge action without stealing mid-page swipes.
+constexpr int EDGE_SWIPE_STRIP_PERCENT = 12;
+constexpr int EDGE_SWIPE_DRAG_PERCENT = 20;
+
+inline Corner cornerAt(const int width, const int height, const int x, const int y) {
+  if (width <= 0 || height <= 0 || x < 0 || y < 0 || x >= width || y >= height) return Corner::None;
+  const int cw = BOOKMARK_CORNER_W < width / 4 ? BOOKMARK_CORNER_W : width / 4;
+  const int ch = BOOKMARK_CORNER_H < height / 4 ? BOOKMARK_CORNER_H : height / 4;
+  if (cw <= 0 || ch <= 0) return Corner::None;
+  const bool left = x < cw;
+  const bool right = x >= width - cw;
+  const bool top = y < ch;
+  const bool bottom = y >= height - ch;
+  if (top && left) return Corner::TopLeft;
+  if (top && right) return Corner::TopRight;
+  if (bottom && left) return Corner::BottomLeft;
+  if (bottom && right) return Corner::BottomRight;
+  return Corner::None;
+}
+
 inline bool isBookmarkCornerTap(bool on, int width, int height, int x, int y) {
-  if (!on || width <= 0 || height <= 0) return false;
-  return x >= width - BOOKMARK_CORNER_W && x < width && y >= 0 && y < BOOKMARK_CORNER_H;
+  return on && cornerAt(width, height, x, y) == Corner::TopRight;
+}
+
+// Horizontal inward swipe starting inside the left or right outer strip.
+// `minTravelPx` defaults to 1 (SDK flicks already passed the 60 px floor);
+// slow per-pass drags pass (width * EDGE_SWIPE_DRAG_PERCENT) / 100.
+inline EdgeSwipe edgeSwipeFrom(const int width, const int height, const int sx, const int sy, const int ex,
+                               const int ey, const int minTravelPx = 1) {
+  if (width <= 0 || height <= 0) return EdgeSwipe::None;
+  const int dx = ex - sx;
+  const int dy = ey - sy;
+  const int adx = dx < 0 ? -dx : dx;
+  const int ady = dy < 0 ? -dy : dy;
+  if (adx < minTravelPx || adx <= ady) return EdgeSwipe::None;
+  const int edgeW = (width * EDGE_SWIPE_STRIP_PERCENT) / 100;
+  if (edgeW <= 0) return EdgeSwipe::None;
+  if (sx >= 0 && sx < edgeW && dx > 0) return EdgeSwipe::LeftInward;
+  if (sx >= width - edgeW && sx < width && dx < 0) return EdgeSwipe::RightInward;
+  return EdgeSwipe::None;
 }
 
 inline bool allowsSwipe(Gesture g) { return g == Gesture::TapAndSwipe || g == Gesture::SwipeOnly; }

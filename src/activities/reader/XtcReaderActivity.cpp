@@ -118,6 +118,11 @@ void XtcReaderActivity::loop() {
     if (action != EndOfBookOptions::Action::None) return;
   }
 
+  if (ReaderUtils::handleTouchEdgeAndCornerActions(renderer, mappedInput, activityManager,
+                                                   /*allowBottomSwipe=*/true, /*allowPageTouch=*/!atEndOfBook)) {
+    return;
+  }
+
   // Touch on the open page, read once per loop, as in EpubReaderActivity: a tap or swipe
   // turns the page, and the menu gesture opens what Confirm opens here.
   const auto touch = ReaderUtils::detectTouchPageTurn(renderer, mappedInput);

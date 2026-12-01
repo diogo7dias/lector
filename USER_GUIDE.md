@@ -80,11 +80,19 @@ other way. Older settings files carry over: the old Tap, Swipe and Inverted Tap 
 gesture for both directions.
 
 **Show Reader Menu** (Settings > Controls) turns the centre tap **Tap** or **Off**. Inside a
-book, a swipe up from the bottom edge always opens the reader menu. On devices with a frontlight
-and touch screen (such as the X4 Pro), a vertical drag inside the outer 12% strips while reading
-adjusts the light live without opening the Light Panel or flashing the screen: slide up or down on
-the left edge for brightness, or on the right edge for warmth. The new level is saved once you lift
-your finger.
+book, a swipe up from the bottom edge opens the reader menu by default. On devices with a
+frontlight and touch screen (such as the X4 Pro), a vertical drag inside the outer 12% strips
+while reading adjusts the light live without opening the Light Panel or flashing the screen: slide
+up or down on the left edge for brightness, or on the right edge for warmth. The new level is saved
+once you lift your finger.
+
+**Edges & Corners** (Settings > Controls, touch devices) lets you bind any reader action to each of
+the four screen corners (tap) and four screen edges (inward swipe) while reading. Defaults keep
+existing gestures intact: **Top-Right Corner** toggles a bookmark, **Top Edge Swipe** opens the
+Quick Panel, **Bottom Edge Swipe** opens the reader menu, and the remaining corners and side edges
+are **Disabled** so normal tap zones, page swipes and edge sliders stay free. Corner taps never
+fire while a swipe is in progress, and bound edge swipes never turn a page by mistake. Outside a
+book, top-edge swipe down still opens the Quick Panel and bottom-edge swipe up still goes Home.
 
 ### Tapping, on a device with a touch screen
 

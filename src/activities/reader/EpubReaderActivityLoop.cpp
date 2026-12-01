@@ -291,17 +291,19 @@ void EpubReaderActivity::loop() {
     openQuoteGrab(holdX, holdY);
     return;
   }
-  // Top-right corner tap toggles the page bookmark on touch boards before the general
-  // page-turn zone claims the tap.
-  if (SETTINGS.touchReaderControls != 0 && mappedInput.hasTouch() && !atEndOfBook && section &&
-      mappedInput.wasSwipe() == MappedInputManager::SwipeDir::None) {
-    int tapX = 0;
-    int tapY = 0;
-    if (mappedInput.wasScreenTapped(tapX, tapY) &&
-        reader_touch::isBookmarkCornerTap(true, renderer.getScreenWidth(), renderer.getScreenHeight(), tapX, tapY)) {
-      if (!blockSortesAction()) addBookmark();
-      return;
-    }
+  // Bound edge swipes and corner taps run before footnotes, status bar and page turns so
+  // configured touch actions never fall through into an accidental page turn.
+  auto toggleCornerBookmark = [](void* ctx) -> bool {
+    auto* self = static_cast<EpubReaderActivity*>(ctx);
+    if (!self->section) return false;
+    if (!self->blockSortesAction()) self->addBookmark();
+    return true;
+  };
+  if (ReaderUtils::handleTouchEdgeAndCornerActions(renderer, mappedInput, activityManager,
+                                                   /*allowBottomSwipe=*/!eobOwnsMenu,
+                                                   /*allowPageTouch=*/!atEndOfBook && !edgeSlider.isDragging(),
+                                                   /*supportsBookmarks=*/true, toggleCornerBookmark, this)) {
+    return;
   }
   // Direct footnote tap on touch boards (X4 Pro): hit-test the current page's footnote
   // word boxes before page-turn / menu tap routing.

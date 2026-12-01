@@ -193,7 +193,8 @@ bool EpubReaderActivity::runBoundMenuFunction(const uint8_t function) {
 
   switch (function) {
     case CrossPointSettings::LP_MENU_BOOKMARK:
-      if (showBookmarkMessage) return false;
+      if (!section || showBookmarkMessage) return false;
+      if (blockSortesAction()) return true;
       addBookmark();
       showBookmarkMessage = true;
       bookmarkMessageTime = millis();

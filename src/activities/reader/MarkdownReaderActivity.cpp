@@ -145,6 +145,11 @@ void MarkdownReaderActivity::loop() {
 
   backLatch_.observe(mappedInput.wasPressed(MappedInputManager::Button::Back));
 
+  if (ReaderUtils::handleTouchEdgeAndCornerActions(renderer, mappedInput, activityManager,
+                                                   /*allowBottomSwipe=*/true, /*allowPageTouch=*/true)) {
+    return;
+  }
+
   const auto touch = ReaderUtils::detectTouchPageTurn(renderer, mappedInput);
   if (ReaderUtils::isTouchMenuGesture(renderer, mappedInput, touch.menu) ||
       mappedInput.wasPressed(MappedInputManager::Button::Confirm)) {

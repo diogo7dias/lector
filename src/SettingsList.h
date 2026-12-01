@@ -349,6 +349,30 @@ static_assert(clock_zones::UTC_INDEX == 17, "CrossPointSettings::clockTimezone d
                           StrId::STR_TAP_ZONE_TOP_BOTTOM, StrId::STR_TAP_ZONE_EQUAL_THIRDS},
                          "tapZoneLayout", StrId::STR_CAT_CONTROLS));
 
+  // Edge and corner touch bindings while reading. Emitted via a compact table loop to keep
+  // stack usage minimal on ESP32-C3; hidden on non-touch boards in getSettingsList() below.
+  {
+    struct TouchActionRow {
+      StrId label;
+      uint8_t CrossPointSettings::* field;
+      const char* key;
+    };
+    static constexpr TouchActionRow kTouchActionRows[] = {
+        {StrId::STR_TOUCH_CORNER_TOP_LEFT, &CrossPointSettings::touchCornerTopLeft, "touchCornerTopLeft"},
+        {StrId::STR_TOUCH_CORNER_TOP_RIGHT, &CrossPointSettings::touchCornerTopRight, "touchCornerTopRight"},
+        {StrId::STR_TOUCH_CORNER_BOTTOM_LEFT, &CrossPointSettings::touchCornerBottomLeft, "touchCornerBottomLeft"},
+        {StrId::STR_TOUCH_CORNER_BOTTOM_RIGHT, &CrossPointSettings::touchCornerBottomRight, "touchCornerBottomRight"},
+        {StrId::STR_TOUCH_EDGE_TOP_SWIPE, &CrossPointSettings::touchEdgeTopSwipe, "touchEdgeTopSwipe"},
+        {StrId::STR_TOUCH_EDGE_BOTTOM_SWIPE, &CrossPointSettings::touchEdgeBottomSwipe, "touchEdgeBottomSwipe"},
+        {StrId::STR_TOUCH_EDGE_LEFT_SWIPE, &CrossPointSettings::touchEdgeLeftSwipe, "touchEdgeLeftSwipe"},
+        {StrId::STR_TOUCH_EDGE_RIGHT_SWIPE, &CrossPointSettings::touchEdgeRightSwipe, "touchEdgeRightSwipe"},
+    };
+    for (const auto& row : kTouchActionRows) {
+      emit(SettingInfo::Enum(row.label, row.field, boundFunctionLabels(), row.key, StrId::STR_CAT_CONTROLS)
+               .withHiddenEnumValues(hiddenFromHoldRows()));
+    }
+  }
+
   emit(SettingInfo::Enum(StrId::STR_HOME_BACK_ACTION, &CrossPointSettings::homeBackAction,
                          {StrId::STR_NONE_OPT, StrId::STR_RESUME, StrId::STR_NONE_OPT, StrId::STR_SORTES},
                          "homeBackAction", StrId::STR_CAT_CONTROLS)
@@ -875,7 +899,20 @@ inline std::vector<SettingInfo> getSettingsList(const SdCardFontRegistry* regist
             v.end());
   }
   if (!withAbsentHardware && !gpio.hasTouch()) {
-    v.erase(std::remove_if(v.begin(), v.end(), [](const SettingInfo& s) { return s.nameId == StrId::STR_TOUCH_SLEEP; }),
+    static constexpr StrId TOUCH_ONLY_ROWS[] = {StrId::STR_TOUCH_SLEEP,
+                                                StrId::STR_TOUCH_CORNER_TOP_LEFT,
+                                                StrId::STR_TOUCH_CORNER_TOP_RIGHT,
+                                                StrId::STR_TOUCH_CORNER_BOTTOM_LEFT,
+                                                StrId::STR_TOUCH_CORNER_BOTTOM_RIGHT,
+                                                StrId::STR_TOUCH_EDGE_TOP_SWIPE,
+                                                StrId::STR_TOUCH_EDGE_BOTTOM_SWIPE,
+                                                StrId::STR_TOUCH_EDGE_LEFT_SWIPE,
+                                                StrId::STR_TOUCH_EDGE_RIGHT_SWIPE};
+    v.erase(std::remove_if(v.begin(), v.end(),
+                           [](const SettingInfo& s) {
+                             return std::find(std::begin(TOUCH_ONLY_ROWS), std::end(TOUCH_ONLY_ROWS), s.nameId) !=
+                                    std::end(TOUCH_ONLY_ROWS);
+                           }),
             v.end());
   } else if (!withAbsentHardware) {
     // Touch boards: these three do nothing there, so CrossPoint hides them too.

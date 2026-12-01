@@ -435,6 +435,33 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     TAP_ZONE_EQUAL_THIRDS = 3,
   };
   uint8_t tapZoneLayout = TAP_ZONE_RIGHT_HANDED;
+  // Edge and corner touch bindings while reading (LONG_PRESS_MENU_FUNCTION values).
+  // Defaults keep existing behaviour: top-right corner toggles a bookmark, top-edge
+  // pull-down opens Quick Panel, bottom-edge swipe-up opens the reader menu; all others
+  // are Disabled so tap zones, horizontal page swipes and edge sliders stay free.
+  uint8_t touchCornerTopLeft = LP_MENU_DISABLED;
+  uint8_t touchCornerTopRight = LP_MENU_BOOKMARK;
+  uint8_t touchCornerBottomLeft = LP_MENU_DISABLED;
+  uint8_t touchCornerBottomRight = LP_MENU_DISABLED;
+  uint8_t touchEdgeTopSwipe = LP_MENU_LIGHT_PANEL;
+  uint8_t touchEdgeBottomSwipe = LP_MENU_OPEN_READER_MENU;
+  uint8_t touchEdgeLeftSwipe = LP_MENU_DISABLED;
+  uint8_t touchEdgeRightSwipe = LP_MENU_DISABLED;
+
+  template <typename Visit>
+  static void forEachTouchActionField(Visit&& visit) {
+    static constexpr uint8_t CrossPointSettings::* kFields[] = {
+        &CrossPointSettings::touchCornerTopLeft,    &CrossPointSettings::touchCornerTopRight,
+        &CrossPointSettings::touchCornerBottomLeft, &CrossPointSettings::touchCornerBottomRight,
+        &CrossPointSettings::touchEdgeTopSwipe,     &CrossPointSettings::touchEdgeBottomSwipe,
+        &CrossPointSettings::touchEdgeLeftSwipe,    &CrossPointSettings::touchEdgeRightSwipe};
+    for (auto field : kFields) visit(field);
+  }
+  bool anyTouchActionIs(const uint8_t function) const {
+    bool found = false;
+    forEachTouchActionField([&](uint8_t CrossPointSettings::* field) { found = found || this->*field == function; });
+    return found;
+  }
   // Wake hold. Defaults to Normal, including for a settings file that predates this
   // setting and chose Sleep — fromJson carries those forward to Fast, so nobody's wake
   // gets slower without them asking (see the migration there).
@@ -878,7 +905,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     if (longPressMenuFunction == LP_MENU_POPUP || menuHoldFunction == LP_MENU_POPUP) {
       return true;
     }
-    return anyButtonBindingIs(LP_MENU_POPUP);
+    return anyButtonBindingIs(LP_MENU_POPUP) || anyTouchActionIs(LP_MENU_POPUP);
   }
   // Whether a single power press sleeps the device. Every consumer must ask this rather
   // than reading a binding itself, so the answer is decided in one place: the wake-hold
@@ -891,8 +918,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // route to sleep at all, and getSleepTimeoutMs() caps the auto-sleep timeout in response;
   // see util/SleepTimeoutGuard.h.
   bool anySleepBinding() const {
-    return anyButtonBindingIs(LP_MENU_SLEEP) || longPressMenuFunction == LP_MENU_SLEEP ||
-           menuHoldFunction == LP_MENU_SLEEP;
+    return anyButtonBindingIs(LP_MENU_SLEEP) || anyTouchActionIs(LP_MENU_SLEEP) ||
+           longPressMenuFunction == LP_MENU_SLEEP || menuHoldFunction == LP_MENU_SLEEP;
   }
   // Pop-up membership. The mask layout has exactly one owner: these three.
   bool isPopupItem(const uint8_t function) const { return (popupItems >> function) & 1u; }

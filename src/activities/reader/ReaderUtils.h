@@ -97,13 +97,77 @@ inline TouchPageTurn detectTouchPageTurn(const GfxRenderer& renderer, const Mapp
   return result;
 }
 
-// Reader-menu gestures are independent of page-turn controls. Turning page
-// controls off must not strand the menu, especially on touch boards: bottom-edge
-// swipe up always opens the reader menu inside a book, and Show Reader Menu controls
-// whether a centre tap does too.
+// Custom edge swipes and corner taps on the open reading page, checked before tap zones,
+// status-bar taps and horizontal page swipes. Bottom-edge swipe up runs even when Touch
+// Reader Controls is off so the reader menu is never stranded; left/right inward edge swipes
+// and corner taps follow Touch Reader Controls and never fire while a swipe is in progress.
+// Returns true when the touch event was consumed (caller returns without turning a page).
+inline bool handleTouchEdgeAndCornerActions(const GfxRenderer& renderer, const MappedInputManager& input,
+                                            ActivityManager& activityManager, const bool allowBottomSwipe,
+                                            const bool allowPageTouch, const bool supportsBookmarks = false,
+                                            bool (*onSilentBookmark)(void*) = nullptr, void* bookmarkCtx = nullptr) {
+  if (!input.hasTouch()) return false;
+
+  const auto dispatch = [&](const uint8_t action) -> bool {
+    if (action == CrossPointSettings::LP_MENU_DISABLED) return false;
+    if (action == CrossPointSettings::LP_MENU_BOOKMARK && onSilentBookmark) {
+      return onSilentBookmark(bookmarkCtx);
+    }
+    if (!activityManager.runBoundAction(action) && !supportsBookmarks &&
+        action == CrossPointSettings::LP_MENU_BOOKMARK) {
+      return false;
+    }
+    return true;
+  };
+
+  if (allowBottomSwipe && input.wasReaderMenuSwipeUp()) {
+    dispatch(SETTINGS.touchEdgeBottomSwipe);
+    return true;
+  }
+
+  if (!allowPageTouch || SETTINGS.touchReaderControls == 0) return false;
+
+  const auto sideEdge =
+      input.wasSideEdgeInwardSwipe(SETTINGS.touchEdgeLeftSwipe != CrossPointSettings::LP_MENU_DISABLED,
+                                   SETTINGS.touchEdgeRightSwipe != CrossPointSettings::LP_MENU_DISABLED);
+  if (sideEdge != reader_touch::EdgeSwipe::None) {
+    const uint8_t action =
+        (sideEdge == reader_touch::EdgeSwipe::LeftInward) ? SETTINGS.touchEdgeLeftSwipe : SETTINGS.touchEdgeRightSwipe;
+    return dispatch(action);
+  }
+
+  // Never fire a corner tap when a swipe completed on this pass.
+  if (input.wasSwipe() != MappedInputManager::SwipeDir::None) return false;
+
+  int tapX = 0;
+  int tapY = 0;
+  if (!input.wasScreenTapped(tapX, tapY)) return false;
+
+  uint8_t cornerAction = CrossPointSettings::LP_MENU_DISABLED;
+  switch (reader_touch::cornerAt(renderer.getScreenWidth(), renderer.getScreenHeight(), tapX, tapY)) {
+    case reader_touch::Corner::TopLeft:
+      cornerAction = SETTINGS.touchCornerTopLeft;
+      break;
+    case reader_touch::Corner::TopRight:
+      cornerAction = SETTINGS.touchCornerTopRight;
+      break;
+    case reader_touch::Corner::BottomLeft:
+      cornerAction = SETTINGS.touchCornerBottomLeft;
+      break;
+    case reader_touch::Corner::BottomRight:
+      cornerAction = SETTINGS.touchCornerBottomRight;
+      break;
+    case reader_touch::Corner::None:
+      return false;
+  }
+  return dispatch(cornerAction);
+}
+
+// Reader-menu centre-tap gesture, independent of page-turn controls (bottom-edge swipe up is
+// handled by handleTouchEdgeAndCornerActions() above). Turning page controls off must not
+// strand the menu, especially on touch boards.
 inline bool isTouchMenuGesture(const GfxRenderer& renderer, const MappedInputManager& input, bool centreTap = false) {
   if (!input.hasTouch()) return false;
-  if (input.wasReaderMenuSwipeUp()) return true;
   if (readerMenuMode() == reader_touch::MenuMode::Off) return false;
   if (centreTap) return true;
 
