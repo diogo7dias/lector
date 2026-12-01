@@ -26,6 +26,7 @@ class GfxRenderer {
   }
   bool getCodepointMetrics(int, uint32_t, EpdFontFamily::Style, int32_t&, int&) const { return false; }
   bool isFontCacheScanning() const { return false; }
+  void ensureSdCardFontReady(int, const char*, uint8_t) const {}
   void drawText(const int font, const int x, const int y, const char*, const bool black, EpdFontFamily::Style,
                 BidiUtils::BidiBaseDir) const {
     drawn.push_back({font, x, y, black});

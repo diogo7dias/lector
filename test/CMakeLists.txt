@@ -302,6 +302,7 @@ add_subdirectory(end_of_book)
 add_subdirectory(touch_sleep_policy)
 add_subdirectory(quick_lock_unlock)
 add_subdirectory(async_page_turn)
+add_subdirectory(page_words)
 
 if(LECTOR_FUZZ)
   add_subdirectory(fuzz)

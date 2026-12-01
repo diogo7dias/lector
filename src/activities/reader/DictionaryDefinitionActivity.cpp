@@ -8,6 +8,7 @@
 #include <HalStorage.h>
 #include <I18n.h>
 #include <Logging.h>
+#include <Memory.h>
 
 #include <algorithm>
 #include <cstdint>
@@ -15,6 +16,7 @@
 #include <ctime>
 
 #include "CrossPointSettings.h"
+#include "DictionaryWordSelectActivity.h"
 #include "ReaderUtils.h"
 #include "components/ListChrome.h"
 #include "components/UITheme.h"
@@ -25,28 +27,18 @@
 
 namespace {
 
-// Longest measurable/drawable span. Wrapped lines stay under the screen width
-// (far below this); only pathological unbreakable tokens are split at this cap.
 constexpr size_t MAX_LINE_BYTES = 191;
-
-// Body text left/right inset, matching the reader's default feel.
 constexpr int SIDE_PADDING = 20;
-
-// Styled-path ceiling: the laid-out Pages keep the whole definition resident
-// (TextBlock arenas ≈ text + ~7 bytes/word plus per-line objects), roughly
-// doubling the string's footprint while this activity is stacked over the
-// reader and word-select. Bigger definitions take the span-based plain-text
-// path, which holds no per-page copies.
+constexpr unsigned long LOOKUP_HOLD_MS = 500;
+// Bigger HTML definitions fall back to the span-based plain-text path to avoid
+// doubling footprint while stacked over the reader.
 constexpr size_t MAX_STYLED_HTML_BYTES = 16 * 1024;
 
 }  // namespace
 
 void DictionaryDefinitionActivity::onEnter() {
   Activity::onEnter();
-  // Normalize StarDict multi-type separators so the wrap loop and the
-  // C-string font APIs below both see the whole definition.
   std::replace(definition.begin(), definition.end(), '\0', '\n');
-  // Capture the plain-text Anki snippet before layoutHtmlPages() clears `definition`.
   if (vocab.enabled) {
     vocabSnippet = vocab_export::makeSnippet(definition, htmlDefinition);
   }
@@ -60,9 +52,6 @@ void DictionaryDefinitionActivity::onEnter() {
 
 void DictionaryDefinitionActivity::onExit() {
   Activity::onExit();
-  // The styled path prewarms SD glyph caches for the definition's own fonts.
-  // The reader is still stacked underneath and rebuilds what it needs, so
-  // handing those blocks back keeps a long lookup session from starving it.
   if (auto* fcm = renderer.getFontCacheManager()) {
     fcm->releaseSdFontCaches();
   }
@@ -79,6 +68,80 @@ DictionaryDefinitionActivity::BodyArea DictionaryDefinitionActivity::bodyArea() 
   const int bottomArea = metrics.buttonHintsHeight + metrics.verticalSpacing;
   return {renderer.getScreenWidth() - hintGutterWidth - 2 * SIDE_PADDING,
           renderer.getScreenHeight() - topArea - bottomArea};
+}
+
+DictionaryDefinitionActivity::BodyOrigin DictionaryDefinitionActivity::bodyOrigin() const {
+  const auto orientation = renderer.getOrientation();
+  const bool isLandscapeCw = orientation == GfxRenderer::Orientation::LandscapeClockwise;
+  const bool isLandscapeCcw = orientation == GfxRenderer::Orientation::LandscapeCounterClockwise;
+  const int hintGutterWidth =
+      (isLandscapeCw || isLandscapeCcw) ? UITheme::getInstance().getMetrics().sideButtonHintsWidth : 0;
+  const int contentX = isLandscapeCw ? hintGutterWidth : 0;
+
+  char counter[16] = {};
+  if (totalPages > 1) snprintf(counter, sizeof(counter), "%d/%d", currentPage + 1, totalPages);
+  ListChrome chrome;
+  chrome.title = headword.c_str();
+  if (counter[0] != '\0') chrome.headerRight = counter;
+  return {contentX + SIDE_PADDING, listChromeBands(renderer, chrome).contentTop};
+}
+
+bool DictionaryDefinitionActivity::canLookupWords() const {
+  return readingSurface && SETTINGS.dictionaryName[0] != '\0' && lookupDepth < MAX_LOOKUP_DEPTH;
+}
+
+bool DictionaryDefinitionActivity::openWordSelect(const int tapX, const int tapY) {
+  if (!canLookupWords()) return false;
+  const int fontId = SETTINGS.getReaderFontId();
+  const BodyOrigin origin = bodyOrigin();
+  std::unique_ptr<Page> ownedPage;
+  const Page* pagePtr = nullptr;
+  if (!pages.empty()) {
+    pagePtr = pages[currentPage].get();
+  } else {
+    const int slot = currentPage == 0 ? coverLines : 0;
+    const int firstLine = std::max(0, currentPage * linesPerPage - coverLines);
+    const int lastLine = std::min((currentPage + 1) * linesPerPage - coverLines, static_cast<int>(lines.size()));
+    ownedPage = buildPlainTextPage(renderer, fontId, definition.c_str(), lines.data(), firstLine, lastLine, slot,
+                                   MAX_LINE_BYTES);
+    pagePtr = ownedPage.get();
+  }
+  if (!pagePtr) return false;
+
+  int initialWord = -1;
+  const bool directTap = tapX >= 0 && tapY >= 0;
+  if (directTap) {
+    std::vector<PageWord> probeWords;
+    extractPageWords(renderer, *pagePtr, origin.x, origin.y, fontId, /*selectableOnly=*/true, probeWords);
+    initialWord = findWordAt(probeWords, tapX, tapY);
+    if (initialWord < 0) return false;
+  }
+
+  DictionaryWordSelectActivity::DefinitionContext defCtx;
+  defCtx.lookupDepth = static_cast<uint8_t>(lookupDepth + 1);
+  defCtx.headerTitle = headword;
+  if (totalPages > 1) {
+    char counter[16] = {};
+    snprintf(counter, sizeof(counter), "%d/%d", currentPage + 1, totalPages);
+    defCtx.headerRight = counter;
+  }
+  defCtx.initialWord = initialWord;
+  defCtx.autoLookup = directTap;
+
+  auto picker =
+      ownedPage ? makeUniqueNoThrow<DictionaryWordSelectActivity>(renderer, mappedInput, std::move(ownedPage), origin.x,
+                                                                  origin.y, fontId, vocab.bookTitle, std::move(defCtx))
+                : makeUniqueNoThrow<DictionaryWordSelectActivity>(renderer, mappedInput, pagePtr, origin.x, origin.y,
+                                                                  fontId, vocab.bookTitle, std::move(defCtx));
+  if (!picker) {
+    LOG_ERR("DICT", "OOM: DictionaryWordSelectActivity");
+    return false;
+  }
+  startActivityForResult(std::move(picker), [this](const ActivityResult&) {
+    firstPaint = true;
+    requestUpdate();
+  });
+  return true;
 }
 
 // Styled path: lay the HTML definition out through the EPUB chapter parser
@@ -273,9 +336,23 @@ void DictionaryDefinitionActivity::loop() {
     finish();
     return;
   }
-  if (vocab.enabled && !wordSaved && mappedInput.wasPressed(MappedInputManager::Button::Confirm)) {
-    saveVocabularyEntry();
-    return;
+
+  if (mappedInput.wasPressed(MappedInputManager::Button::Confirm)) confirmSeen = true;
+  if (!mappedInput.isPressed(MappedInputManager::Button::Confirm)) confirmHoldConsumed = false;
+  if (canLookupWords() && !confirmHoldConsumed && confirmSeen &&
+      mappedInput.isPressed(MappedInputManager::Button::Confirm) && mappedInput.getHeldTime() >= LOOKUP_HOLD_MS) {
+    confirmHoldConsumed = true;
+    confirmSeen = false;
+    mappedInput.suppressHeldButtonRelease();
+    if (openWordSelect()) return;
+  }
+  if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+    const bool paired = confirmSeen;
+    confirmSeen = false;
+    if (paired && !confirmHoldConsumed && vocab.enabled && !wordSaved) {
+      saveVocabularyEntry();
+      return;
+    }
   }
 
   const auto turnForward = [this] {
@@ -304,8 +381,18 @@ void DictionaryDefinitionActivity::loop() {
   const auto swipe = mappedInput.wasListScrollSwipe();
   if (swipe == list_swipe::Scroll::PageDown) {
     turnForward();
+    return;
   } else if (swipe == list_swipe::Scroll::PageUp) {
     turnBack();
+    return;
+  }
+
+  // On touch, tapping a word in the definition looks that word up directly; taps on
+  // empty space fall through to the page-turn zones below.
+  int tx = 0;
+  int ty = 0;
+  if (canLookupWords() && mappedInput.wasScreenTapped(tx, ty) && openWordSelect(tx, ty)) {
+    return;
   }
 
   // A definition has no reader menu, so the tap that would open it turns forward.
@@ -344,13 +431,6 @@ void DictionaryDefinitionActivity::drawBody(const int fontId, const int x, const
 void DictionaryDefinitionActivity::render(RenderLock&&) {
   renderer.clearScreen();
 
-  const auto orientation = renderer.getOrientation();
-  const bool isLandscapeCw = orientation == GfxRenderer::Orientation::LandscapeClockwise;
-  const bool isLandscapeCcw = orientation == GfxRenderer::Orientation::LandscapeCounterClockwise;
-  const int hintGutterWidth =
-      (isLandscapeCw || isLandscapeCcw) ? UITheme::getInstance().getMetrics().sideButtonHintsWidth : 0;
-  const int contentX = isLandscapeCw ? hintGutterWidth : 0;
-
   // The definition itself is a page of laid-out text, so it stays a raw paint;
   // the chrome around it is the shared one, headword in the band and the page
   // counter beside it.
@@ -365,13 +445,13 @@ void DictionaryDefinitionActivity::render(RenderLock&&) {
   // renderContents) so SD-card font glyphs load from SD in one batch instead
   // of one on-demand overflow read per character on every page turn.
   const int fontId = SETTINGS.getReaderFontId();
-  const int bodyStartY = listChromeBands(renderer, chrome).contentTop;
+  const BodyOrigin origin = bodyOrigin();
   auto* fcm = renderer.getFontCacheManager();
   auto scope = fcm->createPrewarmScope();
-  drawBody(fontId, contentX + SIDE_PADDING, bodyStartY);  // scan pass: records codepoints only
+  drawBody(fontId, origin.x, origin.y);  // scan pass: records codepoints only
   scope.endScanAndPrewarm();
-  drawBody(fontId, contentX + SIDE_PADDING, bodyStartY);
-  if (currentPage == 0 && coverH > 0) drawCover(contentX + SIDE_PADDING + (bodyArea().width - coverW) / 2, bodyStartY);
+  drawBody(fontId, origin.x, origin.y);
+  if (currentPage == 0 && coverH > 0) drawCover(origin.x + (bodyArea().width - coverW) / 2, origin.y);
 
   // Draw hints directly rather than via drawListChromeBottom, which hides the
   // confirm slot on touch boards when no list row is selected; Save Word is a

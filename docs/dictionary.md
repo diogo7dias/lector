@@ -55,7 +55,9 @@ When a word is found, the definition screen shows the matched headword at the to
 HTML dictionaries that declare `sametypesequence=h`, and dictionaries whose `.ifo` has no `sametypesequence` (each entry tags its own fields), use the EPUB text-layout engine for semantic formatting such as headings, bold, italics, lists, and line breaks. Images and CSS styling are ignored. Definitions that are too large or cannot be laid out within the available memory fall back to plain text.
 
 - **Left/Right** or the side keys (as set by the Side buttons layout) — previous / next page
-- **Back** — return to word selection
+- **Tap a word** (touch) or **hold Confirm** (buttons) — look up a word inside the definition
+- **Confirm** — save the word to `/vocabulary.tsv`
+- **Back** — return to the previous definition, or back to word selection / the reading page
 
 
 

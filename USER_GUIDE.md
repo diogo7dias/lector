@@ -1192,7 +1192,9 @@ Look a word up from the in-book menu's **Look Up** row, or bind a hold to **Dict
 its definition opens straight away, and Back returns to the page. To look up a phrase, hold
 its first word, drag to its last, and tap **Look Up** (see **Quotes**). A long definition turns pages
 with the same taps and side swipes as a book page, under **Touch Reader Controls**. A word with several entries in
-the dictionary shows all of them, each under its own headword. Press **Save Word** (Confirm) on
+the dictionary shows all of them, each under its own headword. To look up a word inside a
+definition, tap the word on a touch screen or hold **Confirm** to select a word on the page
+(**Back** returns to the previous definition). Press **Save Word** (Confirm) on
 a definition to append `word`, `headword`, `snippet`, `book` and `date` as a tab-separated row
 to `/vocabulary.tsv` at the root of the card for Anki import. Setup and usage
 are covered in [docs/dictionary.md](./docs/dictionary.md).

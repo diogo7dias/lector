@@ -1,11 +1,14 @@
 #include "PageWords.h"
 
 #include <GfxRenderer.h>
+#include <Logging.h>
+#include <Memory.h>
 
 #include <algorithm>
 #include <cctype>
 #include <climits>
 #include <cstdlib>
+#include <cstring>
 #include <string>
 
 // The pickers hold one box per word on the page: 16 bytes on the 32-bit targets.
@@ -104,6 +107,76 @@ int closestInRow(const std::vector<PageWord>& words, const uint16_t row, const i
     }
   }
   return best;
+}
+
+int findWordAt(const std::vector<PageWord>& words, const int x, const int y, const int slop) {
+  for (int i = 0; i < static_cast<int>(words.size()); i++) {
+    const PageWord& word = words[i];
+    if (x >= word.x - slop && x < word.x + word.width + slop && y >= word.y - slop && y < word.y + word.height + slop) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+std::unique_ptr<Page> buildPlainTextPage(const GfxRenderer& renderer, const int fontId, const char* text,
+                                         const PlainTextLineSpan* lines, const int firstLine, const int lastLine,
+                                         const int slot, const size_t maxLineBytes) {
+  auto page = makeUniqueNoThrow<Page>();
+  if (!page) {
+    LOG_ERR("DICT", "OOM: plain-text lookup Page");
+    return nullptr;
+  }
+  if (lastLine > firstLine) page->elements.reserve(static_cast<size_t>(lastLine - firstLine));
+
+  const int lineHeight = renderer.getLineHeight(fontId);
+  const size_t cap = std::min<size_t>(maxLineBytes, 191);
+  char prefixBuf[192];
+  const std::vector<uint8_t> noFocus;
+  const std::vector<uint16_t> noOffsets;
+  std::vector<std::string> lineWords;
+  std::vector<int16_t> lineXpos;
+  std::vector<EpdFontFamily::Style> lineStyles;
+  lineWords.reserve(16);
+  lineXpos.reserve(16);
+  lineStyles.reserve(16);
+
+  for (int i = firstLine; i < lastLine; i++) {
+    if (lines[i].len == 0) continue;
+    const char* linePtr = text + lines[i].start;
+    const size_t lineLen = std::min(static_cast<size_t>(lines[i].len), cap);
+    lineWords.clear();
+    lineXpos.clear();
+    lineStyles.clear();
+
+    size_t pos = 0;
+    while (pos < lineLen) {
+      while (pos < lineLen && (linePtr[pos] == ' ' || linePtr[pos] == '\t' || linePtr[pos] == '\r')) pos++;
+      if (pos >= lineLen) break;
+      const size_t tokStart = pos;
+      while (pos < lineLen && linePtr[pos] != ' ' && linePtr[pos] != '\t' && linePtr[pos] != '\r') pos++;
+      lineWords.emplace_back(linePtr + tokStart, pos - tokStart);
+      memcpy(prefixBuf, linePtr, tokStart);
+      prefixBuf[tokStart] = '\0';
+      lineXpos.push_back(static_cast<int16_t>(renderer.getTextAdvanceX(fontId, prefixBuf, EpdFontFamily::REGULAR)));
+      lineStyles.push_back(EpdFontFamily::REGULAR);
+    }
+    if (lineWords.empty()) continue;
+
+    auto block = makeUniqueNoThrow<TextBlock>(lineWords, lineXpos, lineStyles, noFocus, noOffsets, noOffsets);
+    if (!block || !block->valid()) {
+      LOG_ERR("DICT", "OOM: plain-text lookup TextBlock");
+      return nullptr;
+    }
+    auto pageLine =
+        makeUniqueNoThrow<PageLine>(std::move(block), 0, static_cast<int16_t>((slot + i - firstLine) * lineHeight));
+    if (!pageLine) {
+      LOG_ERR("DICT", "OOM: plain-text lookup PageLine");
+      return nullptr;
+    }
+    page->elements.push_back(std::move(pageLine));
+  }
+  return page;
 }
 
 uint16_t paragraphOrdinalOf(const Page& page, const TextBlock* block) {
