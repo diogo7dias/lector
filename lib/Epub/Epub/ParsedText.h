@@ -130,6 +130,12 @@ class ParsedText {
                    const std::vector<bool>& continuesVec, const std::vector<bool>& noSpaceBeforeVec,
                    const std::vector<size_t>& lineBreakIndices, LineSinkFn processLine, void* processLineCtx,
                    const GfxRenderer& renderer, int fontId);
+  void positionReorderedLine(size_t lastBreakAt, int effectivePageWidth, int firstLineIndent, int extraStartOffset,
+                             int extraEndOffset, bool isLastLine, CssTextAlign effectiveAlignment,
+                             const std::vector<uint16_t>& wordWidths, const std::vector<bool>& continuesVec,
+                             const std::vector<bool>& noSpaceBeforeVec, const GfxRenderer& renderer, int fontId,
+                             std::vector<std::string>& lineWords, std::vector<EpdFontFamily::Style>& lineWordStyles,
+                             std::vector<int16_t>& lineXPos);
   std::vector<uint16_t> calculateWordWidths(const GfxRenderer& renderer, int fontId);
   bool splitOverwideHangulRuns(int pageWidth, const std::vector<uint16_t>& wordWidths, const GfxRenderer& renderer,
                                int fontId);

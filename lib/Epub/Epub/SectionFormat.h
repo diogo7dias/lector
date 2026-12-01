@@ -182,7 +182,10 @@ namespace {
 // v97: FootnoteEntry records startWord (uint16_t) and wordCount (uint8_t) in the page
 //      cache for direct footnote tap hit-testing, and linked <aside epub:type="footnote">
 //      blocks stay out of main reading flow.
-constexpr uint8_t SECTION_FILE_VERSION = 97;
+// v98: Knuth-Plass whole-paragraph line breaking for justified text (gap-normalized cubic
+//      badness and conservative inter-word shrink). Binary layout is unchanged; cached line
+//      breaks and word x positions change on justified paragraphs.
+constexpr uint8_t SECTION_FILE_VERSION = 98;
 // Written into the version field while a build is in progress; patched to
 // SECTION_FILE_VERSION only when the build is finalized. An abandoned /
 // crash-interrupted .bin therefore carries version 0, which loadSectionFile rejects

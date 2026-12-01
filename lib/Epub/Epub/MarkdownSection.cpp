@@ -11,7 +11,8 @@ namespace {
 constexpr uint32_t MD_SECTION_MAGIC = 0x3153444D;  // "MDS1"
 // v2: matches ReaderRenderSpec with 3-way embeddedStyle (uint8_t), keepHeadingsWithText,
 // and fenced code blocks / unbounded line streaming.
-constexpr uint8_t MD_SECTION_VERSION = 2;
+// v3: Knuth-Plass line breaking for justified paragraphs.
+constexpr uint8_t MD_SECTION_VERSION = 3;
 
 void writeSpec(HalFile& f, const ReaderRenderSpec& s) {
   serialization::writePod(f, s.fontId);
