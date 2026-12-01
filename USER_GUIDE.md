@@ -476,12 +476,14 @@ A list too long for the screen, such as the actions in **Buttons**, splits into 
 shows `1/2` beside its title. The side keys walk from one page to the next; on a touch screen,
 flick up or down.
 
-**Quick Lock** is on offer only in **Settings > Controls > Buttons**: bind it to a button
-gesture, in the book, outside it or both. Firing it leaves the screen as it is with a
-**Locked** badge in the corner, and touch and every button stop answering until you fire the
-same gesture again. Holding **Power** still sleeps while that hold is set to Sleep, **Time to
-Sleep** still runs (pressing things does not hold it back), and any sleep ends the lock. It
-is refused while a transfer is running or the quick panel is open.
+**Quick Lock** ignores touch and buttons while leaving the current page on screen. Press
+**Power** and **Volume Up** together anywhere to lock or unlock without setup, or bind
+**Quick Lock** to any button gesture in **Settings > Controls > Buttons** (in the book,
+outside it or both). A **Locked** badge in the top-right corner names the gesture that
+unlocks it (`Power + Up` or the bound button gesture). Holding **Power** still sleeps while
+that hold is set to Sleep, **Time to Sleep** still runs (pressing things does not hold it
+back), and any sleep ends the lock. It is refused while a transfer is running or the quick
+panel is open.
 
 Text Settings is no longer one of the actions on offer, and is no longer a pop-up row.
 It is reached from Settings, or from the in-book menu. A binding that pointed at it

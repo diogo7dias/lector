@@ -299,6 +299,7 @@ add_subdirectory(idle_prewarm_timing)
 add_subdirectory(busy_wait_isr)
 add_subdirectory(end_of_book)
 add_subdirectory(touch_sleep_policy)
+add_subdirectory(quick_lock_unlock)
 add_subdirectory(async_page_turn)
 
 if(LECTOR_FUZZ)

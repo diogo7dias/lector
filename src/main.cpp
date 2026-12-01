@@ -60,6 +60,7 @@
 #include "util/DoubleClickDetector.h"
 #include "util/LowBatteryPolicy.h"
 #include "util/PresetBundle.h"
+#include "util/QuickLockUnlock.h"
 #include "util/ScreenshotUtil.h"
 #include "util/TouchSleepPolicy.h"
 
@@ -895,6 +896,12 @@ void loop() {
       cachedHomeUnlocksQuickLock = false;
     }
   } else if (!quickLocked) {
+    if (wasQuickLocked) {
+      // Unlocking is explicit user activity; give a fresh inactivity window instead of
+      // immediately auto-sleeping if the timer nearly elapsed while locked.
+      lastActivityTime = millis();
+      powerManager.setPowerSaving(false);
+    }
     cachedHomeUnlocksQuickLock = false;
   }
   wasQuickLocked = quickLocked;
@@ -909,6 +916,8 @@ void loop() {
     return;
   }
 
+  static button_router::Router bindingRouter;
+
   static bool screenshotComboActive = false;
   if (!quickLocked && gpio.isPressed(HalGPIO::BTN_POWER) && gpio.isPressed(HalGPIO::BTN_DOWN)) {
     if (!screenshotComboActive) {
@@ -922,6 +931,25 @@ void loop() {
     if (gpio.isPressed(HalGPIO::BTN_POWER)) return;
     screenshotComboActive = false;
     if (gpio.wasReleased(HalGPIO::BTN_POWER)) return;
+  }
+
+  // Built-in Quick Lock chord: Power + Up toggles lock anywhere on every board, with no
+  // binding setup required. Sits beside the screenshot combo so neither key leaks a page
+  // turn, bound click, or sleep hold when released.
+  static bool quickLockComboActive = false;
+  if (!wakePowerReleasePending && gpio.isPressed(HalGPIO::BTN_POWER) && gpio.isPressed(HalGPIO::BTN_UP)) {
+    if (!quickLockComboActive) {
+      quickLockComboActive = true;
+      bindingRouter.reset();
+      activityManager.toggleQuickLock(quick_lock::UnlockHint::chord());
+      mappedInputManager.suppressHeldButtonRelease();
+    }
+    return;
+  }
+  if (quickLockComboActive) {
+    if (gpio.isPressed(HalGPIO::BTN_POWER) || gpio.isPressed(HalGPIO::BTN_UP)) return;
+    quickLockComboActive = false;
+    if (gpio.wasReleased(HalGPIO::BTN_POWER) || gpio.wasReleased(HalGPIO::BTN_UP)) return;
   }
 
   const unsigned long sleepTimeoutMs = SETTINGS.getSleepTimeoutMs();
@@ -945,8 +973,8 @@ void loop() {
   const bool powerHoldSleeps = powerHoldBinding == nullptr || *powerHoldBinding == CrossPointSettings::LP_MENU_SLEEP;
   if (powerHoldSleeps && powerReleasedSinceWake && gpio.isPressed(HalGPIO::BTN_POWER) &&
       gpio.getPowerButtonHeldTime() > SETTINGS.getSleepHoldMs()) {
-    // If the screenshot combination is potentially being pressed, don't sleep
-    if (gpio.isPressed(HalGPIO::BTN_DOWN)) {
+    // If the screenshot or quick-lock combination is potentially being pressed, don't sleep
+    if (gpio.isPressed(HalGPIO::BTN_DOWN) || gpio.isPressed(HalGPIO::BTN_UP)) {
       return;
     }
     enterDeepSleep();
@@ -963,7 +991,8 @@ void loop() {
   // delay — so paging and hold-to-repeat are exactly what they were for anyone who has not
   // opened the Buttons screen.
   {
-    static button_router::Router bindingRouter;
+    static_assert(CrossPointSettings::BOUND_SINGLE == 0 && CrossPointSettings::BOUND_DOUBLE == 1 &&
+                  CrossPointSettings::BOUND_HOLD == 2);
     // The bindings the router is currently armed with. Compared rather than watched: the
     // Buttons screen writes the settings directly, and re-arming every pass would reset
     // the detectors and drop whatever gesture was in flight.
@@ -1005,9 +1034,9 @@ void loop() {
 
     bool confirmFired = false;
     // Sleep goes straight down from here: this file owns the device.
-    const auto runBoundFunction = [&](const uint8_t function) {
+    const auto runBoundFunction = [&](const uint8_t key, const uint8_t gesture, const uint8_t function) {
       if (function == CrossPointSettings::LP_MENU_QUICK_LOCK) {
-        activityManager.toggleQuickLock();
+        activityManager.toggleQuickLock(quick_lock::UnlockHint::binding(key, gesture));
         return;
       }
       if (activityManager.isQuickLocked()) return;
@@ -1034,7 +1063,7 @@ void loop() {
         fired = bindingRouter.onRelease(key, now);
       }
       if (!fired.valid) fired = bindingRouter.tick(key, now);
-      if (fired.valid && !fired.replayRawEdge) runBoundFunction(fired.function);
+      if (fired.valid && !fired.replayRawEdge) runBoundFunction(key, fired.gesture, fired.function);
       return fired;
     };
 
@@ -1086,7 +1115,7 @@ void loop() {
       if (!fired.valid) fired = bindingRouter.tick(HOME_KEY, now);
       // Home is what this key already does, so that binding is answered by replaying the
       // gesture: an activity that must save or confirm first still gets its say.
-      if (fired.valid && !fired.replayRawEdge) runBoundFunction(fired.function);
+      if (fired.valid && !fired.replayRawEdge) runBoundFunction(HOME_KEY, fired.gesture, fired.function);
       mappedInputManager.setHomeKeyOverride(/*suppress=*/true, fired.valid && fired.replayRawEdge);
     }
 
