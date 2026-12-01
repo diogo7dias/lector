@@ -192,7 +192,7 @@ bool push(const std::string& path) {
     return false;
   }
   const auto result = KOReaderSyncClient::updateProgress(progress);
-  if (result == KOReaderSyncClient::OK) quote_sync::push(path, progress.document);
+  if (result == KOReaderSyncClient::OK) quote_sync::sync(path, progress.document);
   LOG_INF("KOAUTO", "Pushed %.4f for %s: result=%d http=%d", static_cast<double>(local.percentage), path.c_str(),
           result, KOReaderSyncClient::lastHttpCode);
   return true;

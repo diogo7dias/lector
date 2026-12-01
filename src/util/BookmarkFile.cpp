@@ -41,6 +41,7 @@ bool BookmarkFile::loadFile(const std::string& path, std::vector<BookmarkEntry>&
       bookmark.visibleTextOffset = obj["vo"] | static_cast<uint32_t>(0);
       bookmark.hasVisibleTextOffset = true;
     }
+    bookmark.savedAt = obj["ts"] | static_cast<uint32_t>(0);
   }
 
   LOG_DBG("BKM", "Loaded %zu bookmarks from file", bookmarks.size());
@@ -64,6 +65,9 @@ bool BookmarkFile::save(const std::string& bookPath, const std::vector<BookmarkE
     obj["pp"] = bookmark.computedChapterProgress;
     if (bookmark.hasVisibleTextOffset) {
       obj["vo"] = bookmark.visibleTextOffset;
+    }
+    if (bookmark.savedAt != 0) {
+      obj["ts"] = bookmark.savedAt;
     }
   }
 

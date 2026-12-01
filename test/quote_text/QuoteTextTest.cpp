@@ -222,9 +222,37 @@ TEST(QuoteText, MetaRoundTripsAndOldReadersKeepTheAnchor) {
 
 TEST(QuoteText, KoreaderDatetimeAndStableFallback) {
   EXPECT_EQ("2026-11-19 22:05:07", koreaderDatetime(1795125907));
+  EXPECT_EQ(1795125907u, parseKoreaderDatetime("2026-11-19 22:05:07"));
+  EXPECT_EQ(1709164800u, parseKoreaderDatetime("2024-02-29 00:00:00"));  // leap day
+  EXPECT_EQ(0u, parseKoreaderDatetime("2025-02-29 00:00:00"));           // non-leap day
+  EXPECT_EQ(0u, parseKoreaderDatetime("2026-13-01 00:00:00"));
+  EXPECT_EQ(0u, parseKoreaderDatetime("not-a-date"));
+  EXPECT_EQ(0u, parseKoreaderDatetime(""));
   EXPECT_EQ(fallbackSavedAt("same words"), fallbackSavedAt("same words"));
   EXPECT_NE(fallbackSavedAt("same words"), fallbackSavedAt("other words"));
   EXPECT_GE(fallbackSavedAt("x"), 1577836800u);
+}
+
+TEST(QuoteText, UpdatedAtMetaRoundTripsOnlyWhenDistinct) {
+  QuoteMeta meta;
+  meta.savedAt = 1763590000u;
+  meta.updatedAt = 1763590500u;
+  meta.textOffset = 120;
+  const std::string entry = formatQuoteEntry("Ch 1", "@q1:2,0,0", "Hello", meta);
+  EXPECT_EQ("\f[Ch 1 @o:120 @t:1763590000 @u:1763590500 @q1:2,0,0]\nHello\n---\n\n", entry);
+  std::string chapter, anchor;
+  QuoteMeta parsed;
+  splitChapterAnchor("Ch 1 @o:120 @t:1763590000 @u:1763590500 @q1:2,0,0", chapter, anchor, &parsed);
+  EXPECT_EQ("Ch 1", chapter);
+  EXPECT_EQ("@q1:2,0,0", anchor);
+  EXPECT_EQ(120u, parsed.textOffset);
+  EXPECT_EQ(1763590000u, parsed.savedAt);
+  EXPECT_EQ(1763590500u, parsed.updatedAt);
+
+  // Equal updatedAt == savedAt omits @u: to stay byte-identical with older entries.
+  meta.updatedAt = meta.savedAt;
+  EXPECT_EQ("\f[Ch 1 @o:120 @t:1763590000 @q1:2,0,0]\nHello\n---\n\n",
+            formatQuoteEntry("Ch 1", "@q1:2,0,0", "Hello", meta));
 }
 
 TEST(QuoteText, KindleClippingLayout) {

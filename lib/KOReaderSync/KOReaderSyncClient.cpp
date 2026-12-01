@@ -293,8 +293,10 @@ KOReaderSyncClient::Error KOReaderSyncClient::updateProgress(const KOReaderProgr
   return SERVER_ERROR;
 }
 
-KOReaderSyncClient::Error KOReaderSyncClient::postJson(const char* path, const std::string& body) {
+KOReaderSyncClient::Error KOReaderSyncClient::postJson(const char* path, const std::string& body,
+                                                       std::string* outResponse, const size_t maxResponseBytes) {
   lastHttpCode = 0;
+  if (outResponse) outResponse->clear();
   if (!KOREADER_STORE.hasCredentials()) return NO_CREDENTIALS;
   if (insufficientHeap()) return LOW_MEMORY;
   const std::string url = KOREADER_STORE.getBaseUrl() + path;
@@ -306,10 +308,34 @@ KOReaderSyncClient::Error KOReaderSyncClient::postJson(const char* path, const s
   }
   applyAuthHeaders(http);
   http.addHeader("Content-Type", "application/json");
-  const int httpCode = http.sendRequest("POST", body);
+  bool overflow = false;
+  const int httpCode = outResponse
+                           ? http.sendRequest("POST", reinterpret_cast<const uint8_t*>(body.data()), body.size(),
+                                              [&](const uint8_t* data, const size_t len) {
+                                                if (outResponse->size() + len > maxResponseBytes) {
+                                                  overflow = true;
+                                                  return false;
+                                                }
+                                                outResponse->append(reinterpret_cast<const char*>(data), len);
+                                                return true;
+                                              })
+                           : http.sendRequest("POST", body);
+  const bool complete = http.responseComplete();
   http.end();
   lastHttpCode = httpCode;
-  if (httpCode <= 0) return trusted_pins::noteIfRejected(http, url.c_str()) ? CERT_UNTRUSTED : NETWORK_ERROR;
+  if (overflow) {
+    if (outResponse) outResponse->clear();
+    LOG_ERR("KOSync", "Response over cap (%u bytes) from %s", static_cast<unsigned>(maxResponseBytes), path);
+    return LOW_MEMORY;
+  }
+  if (httpCode <= 0) {
+    if (outResponse) outResponse->clear();
+    return trusted_pins::noteIfRejected(http, url.c_str()) ? CERT_UNTRUSTED : NETWORK_ERROR;
+  }
+  if (outResponse && !complete) {
+    outResponse->clear();
+    return NETWORK_ERROR;
+  }
   if (httpCode >= 200 && httpCode < 300) return OK;
   if (httpCode == 401) return AUTH_FAILED;
   if (httpCode == 404) return NOT_FOUND;
