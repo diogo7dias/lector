@@ -415,9 +415,8 @@ class ChapterHtmlSlimParser {
   void addLineToPage(std::unique_ptr<TextBlock> line, uint32_t visibleOffset);
   const std::deque<std::pair<uint64_t, uint16_t>>& getAnchors() const { return anchors.placed(); }
 
-  // Byte progress of the in-flight parse, used to estimate a still-building section's total page
-  // count (a giant single-spine book never fully lays out, so its real count is unknown). Valid
-  // between beginParse() and finishParse()/abortParse().
+  // In-flight parse progress (valid between beginParse() and finishParse()/abortParse()).
   size_t parseBytesConsumed() { return parseFile_ ? parseFile_.position() : 0; }
   size_t parseTotalBytes() { return parseFile_ ? parseFile_.size() : 0; }
+  uint32_t getVisibleTextOffset() const { return visibleTextOffset; }
 };

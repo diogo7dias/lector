@@ -10,7 +10,8 @@
 #include "SectionFormat.h"
 #include "parsers/ChapterHtmlSlimParser.h"
 
-bool Section::commitBuildFile(const uint8_t version, const uint32_t bytesConsumed, const uint32_t totalBytes) {
+bool Section::commitBuildFile(const uint8_t version, const uint32_t totalVisibleChars, const uint32_t bytesConsumed,
+                              const uint32_t totalBytes) {
   const bool asPartial = (version == SECTION_FILE_PARTIAL_VERSION);
 
   const auto failCommit = [this]() {
@@ -70,9 +71,10 @@ bool Section::commitBuildFile(const uint8_t version, const uint32_t bytesConsume
     ok &= serialization::writePod(file, totalBytes);
   }
 
-  // Patch header with the built page count and section offsets...
+  // Patch header with the built page count, total visible chars, and section offsets...
   ok &= file.seek(PAGE_COUNT_FIELD);
   ok &= serialization::writePod(file, builtPageCount_);
+  ok &= serialization::writePod(file, totalVisibleChars);
   ok &= serialization::writePod(file, lutOffset);
   ok &= serialization::writePod(file, anchorMapOffset);
   ok &= serialization::writePod(file, paragraphLutOffset);
@@ -114,7 +116,8 @@ bool Section::finalizeBuild() {
     }
   }
 
-  const bool committed = commitBuildFile(SECTION_FILE_VERSION, 0, 0);
+  const uint32_t totalVisibleChars = build_->parser->getVisibleTextOffset();
+  const bool committed = commitBuildFile(SECTION_FILE_VERSION, totalVisibleChars, 0, 0);
   if (build_->cssParser) build_->cssParser->clear();
   build_.reset();
   // Glyph and advance caches grown beside the parser's buffers now sit between the
@@ -129,12 +132,14 @@ bool Section::finalizeBuild() {
     partialPageCount_ = 0;
     pageCount = 0;
     builtPageCount_ = 0;
+    totalVisibleChars_ = 0;
     return false;
   }
   buildComplete_ = true;
   partial_ = false;
   partialPageCount_ = 0;
   pageCount = builtPageCount_;
+  totalVisibleChars_ = totalVisibleChars;
   return true;
 }
 
@@ -151,12 +156,14 @@ void Section::suspendBuild() {
     // map is read from it). The incomplete trailing page is intentionally not flushed:
     // only fully laid-out pages are persisted, and the rebuild re-derives the rest.
     const uint32_t consumed = static_cast<uint32_t>(build_->parser->parseBytesConsumed());
-    committed = commitBuildFile(SECTION_FILE_PARTIAL_VERSION, consumed, build_->totalBytes);
+    const uint32_t visibleSoFar = build_->parser->getVisibleTextOffset();
+    committed = commitBuildFile(SECTION_FILE_PARTIAL_VERSION, visibleSoFar, consumed, build_->totalBytes);
     if (committed) {
       partial_ = true;
       partialPageCount_ = builtPageCount_;
       partialBytesConsumed_ = consumed;
       partialTotalBytes_ = build_->totalBytes;
+      totalVisibleChars_ = visibleSoFar;
       LOG_INF("SCT", "Suspended build: %u pages persisted", builtPageCount_);
     }
   }
@@ -174,6 +181,7 @@ void Section::suspendBuild() {
   build_.reset();
   buildComplete_ = false;
   pageCount = partial_ ? partialPageCount_ : 0;
+  if (!partial_) totalVisibleChars_ = 0;
   builtPageCount_ = 0;
 }
 
@@ -200,4 +208,5 @@ void Section::abandonBuild() {
   partialPageCount_ = 0;
   pageCount = 0;
   builtPageCount_ = 0;
+  totalVisibleChars_ = 0;
 }

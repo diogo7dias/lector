@@ -21,8 +21,8 @@ struct StatusBarData {
   int chapterPages = 0;  // total pages in the chapter
   int chapterNum = 0;    // 1-based chapter index
   int chapterTotal = 0;  // total chapters
-  // The printed edition's page this one belongs to ("147"), appended to the page item.
-  // nullptr when the book has no page list. Points at storage the reader owns.
+  // The printed edition's page ("147") or synthetic reference page ("120") this screen belongs to,
+  // appended to the page item. nullptr when unavailable. Points at storage the reader owns.
   const char* printedPage = nullptr;
   int bookPercent = 0;     // 0..100
   int chapterPercent = 0;  // 0..100

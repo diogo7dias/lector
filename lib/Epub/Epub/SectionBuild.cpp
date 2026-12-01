@@ -35,6 +35,7 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const PopupFn popupFn, vo
   // Pages from a loaded partial stay readable (from filePath) while this build writes
   // to the tmp .bin, so availability never drops below the partial's watermark.
   pageCount = partial_ ? partialPageCount_ : 0;
+  if (!partial_) totalVisibleChars_ = 0;
 
   pageWriteFailed_ = false;
   lastFailure_ = BuildFailure::None;
@@ -316,6 +317,28 @@ uint16_t Section::estimatedTotalPages() const {
   const uint64_t est = static_cast<uint64_t>(build_->smoothedEstimate + 0.5f);
   if (est <= pageCount) return pageCount;  // never fewer than the pages already available
   return est > 60000 ? 60000 : static_cast<uint16_t>(est);
+}
+
+uint32_t Section::estimatedTotalVisibleChars() const {
+  const auto partialEstimate = [this]() -> uint32_t {
+    if (!partial_ || partialBytesConsumed_ == 0 || partialTotalBytes_ <= partialBytesConsumed_) {
+      return totalVisibleChars_;
+    }
+    const uint64_t est = static_cast<uint64_t>(totalVisibleChars_) * partialTotalBytes_ / partialBytesConsumed_;
+    return est > UINT32_MAX ? UINT32_MAX : static_cast<uint32_t>(est);
+  };
+
+  if (!build_ || !build_->parser) {
+    return partial_ ? partialEstimate() : totalVisibleChars_;
+  }
+  const uint32_t parsed = build_->parser->getVisibleTextOffset();
+  const uint32_t consumed = build_->bytesConsumed;
+  const uint32_t total = build_->totalBytes;
+  if (parsed == 0 || consumed == 0 || total <= consumed) {
+    return partial_ ? partialEstimate() : parsed;
+  }
+  const uint64_t est = static_cast<uint64_t>(parsed) * total / consumed;
+  return est > UINT32_MAX ? UINT32_MAX : static_cast<uint32_t>(est);
 }
 
 // Write the LUTs and anchor map into the open tmp .bin, patch the header with the built

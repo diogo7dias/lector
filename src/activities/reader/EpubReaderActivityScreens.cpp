@@ -1,4 +1,5 @@
 #include <Epub/Page.h>
+#include <Epub/SyntheticPage.h>
 #include <Epub/blocks/TextBlock.h>
 #include <HalStorage.h>
 #include <I18n.h>
@@ -251,41 +252,60 @@ void EpubReaderActivity::openPageEntry() {
     return;
   }
 
-  // Books without a printed page list jump within the current chapter (1..M).
-  const int curPage = (section ? section->currentPage : nextPageNumber) + 1;
-  const int totalPages = section ? section->estimatedTotalPages() : cachedTotalPages();
+  // Books without a page-list jump by stable synthetic book page (1..N), falling back to chapter page.
+  const uint32_t totalSynthetic = epub ? synthetic_page::totalPages(static_cast<uint32_t>(epub->getBookSize())) : 0;
+  const bool useSynthetic = totalSynthetic > 0;
+  int curPage = (section ? section->currentPage : nextPageNumber) + 1;
+  int totalPages = section ? section->estimatedTotalPages() : cachedTotalPages();
+  if (useSynthetic) {
+    uint32_t cur = currentSyntheticPage();
+    if (cur == 0) cur = lastSyntheticPage_;
+    if (cur == 0) {
+      const uint32_t prevCum =
+          currentSpineIndex > 0 ? static_cast<uint32_t>(epub->getCumulativeSpineItemSize(currentSpineIndex - 1)) : 0;
+      cur = synthetic_page::pageNumber(prevCum, 0, static_cast<uint32_t>(epub->getBookSize()), 0, 0);
+    }
+    curPage = static_cast<int>(cur);
+    totalPages = static_cast<int>(totalSynthetic);
+  }
   char titleBuf[48];
   page_jump::formatChapterTitle(titleBuf, sizeof(titleBuf), tr(STR_GO_TO_PAGE), curPage, totalPages);
-  startActivityForResult(std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, std::string(titleBuf),
-                                                                 std::string(), 6, InputType::Text),
-                         [this](const ActivityResult& result) {
-                           if (result.isCancelled) {
-                             requestUpdate();
-                             return;
-                           }
-                           const auto* kr = std::get_if<KeyboardResult>(&result.data);
-                           const int maxPages = section ? section->estimatedTotalPages() : cachedTotalPages();
-                           const auto target = kr ? page_jump::parseChapterPage(kr->text, maxPages) : std::nullopt;
-                           if (!target) {
-                             LOG_DBG("ERS", "Invalid chapter page: %s (max %d)", kr ? kr->text.c_str() : "", maxPages);
-                             showPageNotFoundMessage = true;
-                             pageNotFoundMessageTime = millis();
-                             requestUpdate();
-                             return;
-                           }
-                           {
-                             RenderLock lock(*this);
-                             recordJumpOrigin(true);
-                             clearDeferredReposition();
-                             if (section) {
-                               section->currentPage = *target;
-                             } else {
-                               nextPageNumber = *target;
-                               pendingPageJump = static_cast<uint16_t>(*target);
-                             }
-                           }
-                           requestUpdate();
-                         });
+  startActivityForResult(
+      std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, std::string(titleBuf), std::string(), 6,
+                                              InputType::Text),
+      [this, useSynthetic](const ActivityResult& result) {
+        if (result.isCancelled) {
+          requestUpdate();
+          return;
+        }
+        const auto* kr = std::get_if<KeyboardResult>(&result.data);
+        const int maxPages =
+            useSynthetic
+                ? (epub ? static_cast<int>(synthetic_page::totalPages(static_cast<uint32_t>(epub->getBookSize()))) : 0)
+                : (section ? section->estimatedTotalPages() : cachedTotalPages());
+        const auto target = kr ? page_jump::parseChapterPage(kr->text, maxPages) : std::nullopt;
+        if (!target) {
+          LOG_DBG("ERS", "Invalid page: %s (max %d)", kr ? kr->text.c_str() : "", maxPages);
+          showPageNotFoundMessage = true;
+          pageNotFoundMessageTime = millis();
+          requestUpdate();
+          return;
+        }
+        if (useSynthetic) {
+          jumpToSyntheticPage(static_cast<uint32_t>(*target) + 1);
+        } else {
+          RenderLock lock(*this);
+          recordJumpOrigin(true);
+          clearDeferredReposition();
+          if (section) {
+            section->currentPage = *target;
+          } else {
+            nextPageNumber = *target;
+            pendingPageJump = static_cast<uint16_t>(*target);
+          }
+        }
+        requestUpdate();
+      });
 }
 
 void EpubReaderActivity::openParagraphEntry() {

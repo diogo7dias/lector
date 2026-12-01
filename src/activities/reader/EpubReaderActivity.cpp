@@ -340,6 +340,7 @@ reader_landing::Pending EpubReaderActivity::landingPending() const {
   pending.pageJump = pendingPageJump.has_value();
   pending.fragmentAnchor = !pendingAnchor.empty();
   pending.percentJump = pendingPercentJump;
+  pending.syntheticJump = pendingSyntheticJump_.has_value();
   pending.paragraphScan = pendingParagraphScan_.has_value();
   pending.ordinalAnchor = pendingOrdinalAnchor_.has_value();
   pending.sortesPage = pendingSortesPage;

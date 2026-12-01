@@ -516,9 +516,9 @@ with **Navigate** expanded otherwise.
   the delete key takes back the last digit, and **OK** jumps.
 - **Go to Page** — in an EPUB 3 book that carries printed page numbers (a page list), jump to a
   printed page by typing it as the book prints it (`147`, or `xii` in the front matter) and **OK**.
-  In every other EPUB, jump to a page within the current chapter (`1` to the chapter's total, shown
-  as `N/M` in the prompt). Entering a page that does not exist shows **Page not found**; Return
-  takes you back.
+  In every other EPUB, jump to a stable reference page across the whole book (`1` to the book's
+  total, shown as `N/M` in the prompt; one page per 1,024 bytes, independent of font size).
+  Entering a page that does not exist shows **Page not found**; Return takes you back.
 - **Return** — go back to where you were before selecting a chapter, jumping by percentage,
   or opening a bookmark. Keeps the last eight jump origins and survives sleep and reopening
   the book; ordinary page turns do not add entries. Shown only while there is somewhere to
@@ -1448,8 +1448,9 @@ Session**, **Pages to Paragraph**. Alongside them:
   the page text).
 - **Hide Top on Chapter Start** — suppresses the top header (text, top progress bars, and top
   divider) on the opening page of each chapter without changing pagination.
-- **Page Format** — `N/M`, `N left` or `Book %`. In a book that carries the printed page numbers the
-  printed page follows it, `8/12 p.17`. On the X4 Pro, tapping the status bar band while reading
+- **Page Format** — `N/M`, `N left` or `Book %`. In an EPUB book the printed page (from a page
+  list) or stable reference page (one per 1,024 bytes, unchanged by font size) follows it,
+  `8/12 p.17`. On the X4 Pro, tapping the status bar band while reading
   cycles `N/M`, `N left`, `Book %` and hidden (tap the bottom edge while hidden to bring it back).
   The cycle is kept for that book alone, follows **Touch Reader Controls**, and is off in
   **Calm Mode**.

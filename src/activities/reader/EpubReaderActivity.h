@@ -14,6 +14,7 @@ class Page;  // for drawParagraphNumbers (full type in the .cpp via <Epub/Page.h
 class EpubReaderActivity final : public Activity, private EpubReaderState {
   bool blockSortesAction();
   void buildChapterMarks();
+  uint32_t currentSyntheticPage() const;
   const char* printedPageLabel() const;
   void awaitParagraphInBuild(uint16_t ordinal);
   // Call under RenderLock, before changing the reading position.
@@ -83,6 +84,8 @@ class EpubReaderActivity final : public Activity, private EpubReaderState {
   bool flushQueuedProgress();
   // Jump to a percentage of the book (0-100), mapping it to spine and page.
   void jumpToPercent(int percent);
+  // Jump to a 1-based synthetic reference page across the whole book (books without page-list).
+  void jumpToSyntheticPage(uint32_t page1Based);
   // Jump to the next chapter, or back to the start of the current/previous chapter.
   void skipChapter(bool forward);
   // Jump to a paragraph number as shown by the paragraph-number marks. Numbering restarts

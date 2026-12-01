@@ -43,27 +43,30 @@ struct Pending {
   bool pageJump = false;
   bool fragmentAnchor = false;
   bool percentJump = false;
+  bool syntheticJump = false;
   bool paragraphScan = false;
   bool ordinalAnchor = false;
   bool sortesPage = false;  // Sortes mode: open on a random page of the chapter
   // The reflow anchors name a page in the chapter they were captured in, so they mean
   // nothing once the reader has moved to a different one.
   bool sameSpineAsCapture = true;
-  // A chapter total saved while the section was still building is a watermark, not the
-  // real count; only a real one can rescale a page number.
+  // A chapter total saved mid-build is a watermark, not the real count; only a real one
+  // can rescale a page number.
   bool haveCapturedPageCount = false;
 };
 
 // Which anchor governs the content-offset landing of a section that has just loaded.
 //
 // An explicit bookmark jump always wins: it is a deliberate navigation to a stored
-// content anchor. Otherwise the settings-change resume offset applies — but a page jump
-// or a fragment anchor is a deliberate navigation that outranks it, and the resume
-// offset names a position in the chapter it was captured in, so it does not survive a
-// move to another spine item.
+// content anchor. Otherwise the settings-change resume offset applies — but a page jump,
+// synthetic page jump, or fragment anchor is a deliberate navigation that outranks it,
+// and the resume offset names a position in the chapter it was captured in, so it does
+// not survive a move to another spine item.
 constexpr Anchor forOffsetLanding(const Pending& pending) {
   if (pending.explicitOffset) return Anchor::ExplicitOffset;
-  if (pending.pageJump || pending.fragmentAnchor || !pending.sameSpineAsCapture) return Anchor::None;
+  if (pending.pageJump || pending.fragmentAnchor || pending.syntheticJump || !pending.sameSpineAsCapture) {
+    return Anchor::None;
+  }
   return pending.resumeOffset ? Anchor::ResumeOffset : Anchor::None;
 }
 
@@ -84,12 +87,14 @@ constexpr Anchor forDeferredReposition(const Pending& pending) {
 // caller must take the blocking build with the indexing popup rather than building
 // incrementally to a page it cannot yet name.
 //
-// Only a percent jump and a Sortes page truly need it: both pick a page from the final
-// page count (a fraction of it, or a random one below it). A
+// Only a percent jump, a synthetic page jump (which scales against the spine's final
+// visible char count), and a Sortes page truly need it. A
 // fragment anchor resolves incrementally (the anchor is recorded as its page is laid
 // out), and the settings-change reposition is deferred to forDeferredReposition() once
 // the real page count is known, so neither blocks the first page.
-constexpr bool needsFullBuild(const Pending& pending) { return pending.percentJump || pending.sortesPage; }
+constexpr bool needsFullBuild(const Pending& pending) {
+  return pending.percentJump || pending.syntheticJump || pending.sortesPage;
+}
 
 // What the incremental (non-blocking) build must lay out before the first page can be
 // drawn — and, on a partial cache, whether that is already on disk so the extension build

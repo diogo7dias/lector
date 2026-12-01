@@ -838,7 +838,7 @@ void BaseTheme::drawStatusBarV2InRect(GfxRenderer& renderer, Rect bounds, const 
 
   char batBuf[8] = "";
   char clkBuf[12] = "";
-  char pageBuf[20] = "";
+  char pageBuf[24] = "";
   char bookPctBuf[10] = "";
   char chapPctBuf[10] = "";
   char chapNumBuf[24] = "";
