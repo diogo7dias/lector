@@ -243,6 +243,10 @@ void ActivityManager::loop() {
   if (currentActivity && currentActivity->isReaderActivity() && renderPassCompleted != lastWarmthSyncRenderPass) {
     lastWarmthSyncRenderPass = renderPassCompleted;
     frontlight::syncScheduledWarmth();
+    if (frontlight::syncScheduledNightMode()) {
+      currentActivity->onRevealed();
+      requestUpdate(/*immediate=*/true);
+    }
   }
   if (quickLocked) {
     if (requestedUpdate.exchange(false) && renderTaskHandle) xTaskNotify(renderTaskHandle, 1, eIncrement);
@@ -415,6 +419,11 @@ void ActivityManager::loop() {
   }
 
   if (requestedUpdate.exchange(false)) {
+    // Check scheduled night mode before the page paints, so crossing a boundary on a page
+    // turn flips polarity in one full refresh rather than painting twice.
+    if (currentActivity && currentActivity->isReaderActivity() && frontlight::syncScheduledNightMode()) {
+      currentActivity->onRevealed();
+    }
     // Using direct notification to signal the render task to update
     // Increment counter so multiple rapid calls won't be lost
     if (renderTaskHandle) {

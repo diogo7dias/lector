@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 // Pure policy: should the frontlight come back lit when the firmware starts?
 //
 // Brightness and warmth are always restored, so they are not part of this
@@ -111,6 +113,44 @@ inline constexpr LightProfile activeLightProfile(const bool nightMode, const boo
                                                  const uint8_t nightBrightness, const uint8_t nightWarmth) {
   return (nightMode && nightCustomized) ? LightProfile{nightBrightness, nightWarmth}
                                         : LightProfile{dayBrightness, dayWarmth};
+}
+
+// Night mode schedule policy, reusing insideSchedule() and the quarter-hour scale above.
+// A real wake sets night mode from the schedule; a silent maintenance reboot preserves
+// the live saved state so a mid-session restart never fights a manual toggle.
+struct NightModeBootContext {
+  bool savedNight = false;
+  bool silentReboot = false;
+  bool scheduleEnabled = false;
+  bool hasClock = false;
+  int onMinutes = 0;
+  int offMinutes = 0;
+  int nowMinutes = 0;
+};
+
+inline constexpr bool nightModeAtBoot(const NightModeBootContext ctx) {
+  if (ctx.silentReboot || !ctx.scheduleEnabled || !ctx.hasClock) return ctx.savedNight;
+  return insideSchedule(ctx.onMinutes, ctx.offMinutes, ctx.nowMinutes);
+}
+
+struct NightModeTransition {
+  bool changed = false;
+  bool nightMode = false;
+  int8_t nextInside = -1;
+};
+
+// Edge-triggered schedule step while awake: only crossing into or out of the scheduled
+// window flips night mode, so a manual toggle holds until the next boundary or wake.
+inline constexpr NightModeTransition nightModeScheduleStep(const bool scheduleEnabled, const bool hasClock,
+                                                           const int onMinutes, const int offMinutes,
+                                                           const int nowMinutes, const int8_t lastInside,
+                                                           const bool currentNight) {
+  if (!scheduleEnabled) return {false, currentNight, -1};
+  if (!hasClock) return {false, currentNight, lastInside};
+  const int8_t nowInside = insideSchedule(onMinutes, offMinutes, nowMinutes) ? 1 : 0;
+  if (lastInside < 0 || nowInside == lastInside) return {false, currentNight, nowInside};
+  const bool target = nowInside != 0;
+  return {target != currentNight, target, nowInside};
 }
 
 }  // namespace frontlight

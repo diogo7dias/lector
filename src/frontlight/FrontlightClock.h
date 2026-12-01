@@ -27,6 +27,11 @@ inline CandleState& candleState() {
   static CandleState state;
   return state;
 }
+
+inline int8_t& nightScheduleInside() {
+  static int8_t inside = -1;
+  return inside;
+}
 }  // namespace detail
 
 inline bool candleFadeActive() { return detail::candleState().active; }
@@ -110,6 +115,58 @@ inline void syncScheduledWarmth() {
   if (target != Frontlight.warmth()) {
     Frontlight.setWarmth(target);
   }
+}
+
+inline void applyNightModeFrontlightProfile() {
+  if (!Frontlight.present()) return;
+  cancelCandleFade();
+  SETTINGS.clampFrontlightBrightness();
+  Frontlight.setBrightness(SETTINGS.activeFrontlightBrightness());
+  Frontlight.setWarmth(SETTINGS.activeFrontlightWarmth());
+  syncScheduledWarmth();
+}
+
+inline void seedNightModeSchedule(const int8_t inside) { detail::nightScheduleInside() = inside; }
+
+// Called when the reader changes Night Mode Schedule settings: snaps polarity to the
+// current window immediately and seeds boundary tracking from the current time.
+inline void applyNightModeScheduleNow() {
+  if (SETTINGS.nightModeScheduleEnabled == 0) {
+    detail::nightScheduleInside() = -1;
+    return;
+  }
+  uint16_t nowMinutes = 0;
+  if (!halClock.localMinutes(nowMinutes, SETTINGS.clockTimezone, SETTINGS.clockDst)) return;
+  const bool inside = insideSchedule(SETTINGS.nightModeScheduleOn * SCHEDULE_STEP_MINUTES,
+                                     SETTINGS.nightModeScheduleOff * SCHEDULE_STEP_MINUTES, nowMinutes);
+  detail::nightScheduleInside() = inside ? 1 : 0;
+  const uint8_t target = inside ? 1 : 0;
+  if (SETTINGS.screenInverted != target) {
+    SETTINGS.screenInverted = target;
+    applyNightModeFrontlightProfile();
+  }
+}
+
+// Lazily flips Night mode when local time crosses the scheduled window boundary.
+// Returns true when SETTINGS.screenInverted changed and the caller should repaint.
+inline bool syncScheduledNightMode() {
+  if (SETTINGS.nightModeScheduleEnabled == 0) {
+    detail::nightScheduleInside() = -1;
+    return false;
+  }
+  uint16_t nowMinutes = 0;
+  const bool hasClock = halClock.localMinutes(nowMinutes, SETTINGS.clockTimezone, SETTINGS.clockDst);
+  const auto step = nightModeScheduleStep(true, hasClock, SETTINGS.nightModeScheduleOn * SCHEDULE_STEP_MINUTES,
+                                          SETTINGS.nightModeScheduleOff * SCHEDULE_STEP_MINUTES, nowMinutes,
+                                          detail::nightScheduleInside(), SETTINGS.screenInverted != 0);
+  detail::nightScheduleInside() = step.nextInside;
+  if (!step.changed) return false;
+  SETTINGS.screenInverted = step.nightMode ? 1 : 0;
+  applyNightModeFrontlightProfile();
+  SETTINGS.saveToFile();
+  LOG_INF("FL", "Night mode schedule %s (%02u:%02u local)", step.nightMode ? "on" : "off",
+          static_cast<unsigned>(nowMinutes / 60), static_cast<unsigned>(nowMinutes % 60));
+  return true;
 }
 
 }  // namespace frontlight

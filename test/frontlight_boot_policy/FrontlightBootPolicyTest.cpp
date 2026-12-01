@@ -110,3 +110,63 @@ TEST(FrontlightBootPolicy, ActiveLightProfileInheritsDayUntilNightCustomized) {
   EXPECT_EQ(nightCustomized.brightness, 10);
   EXPECT_EQ(nightCustomized.warmth, 85);
 }
+
+TEST(FrontlightBootPolicy, NightModeBootFollowsScheduleOnRealWakeOnly) {
+  using frontlight::nightModeAtBoot;
+  using frontlight::NightModeBootContext;
+
+  // Schedule disabled or no clock: keeps saved night mode untouched.
+  EXPECT_TRUE(nightModeAtBoot(NightModeBootContext{true, false, false, true, 1200, 420, 600}));
+  EXPECT_FALSE(nightModeAtBoot(NightModeBootContext{false, false, false, true, 1200, 420, 1300}));
+  EXPECT_TRUE(nightModeAtBoot(NightModeBootContext{true, false, true, false, 1200, 420, 600}));
+
+  // Real wake with schedule 20:00 (1200) -> 07:00 (420): inside forces on, outside forces off.
+  EXPECT_TRUE(nightModeAtBoot(NightModeBootContext{false, false, true, true, 1200, 420, 1200}));
+  EXPECT_TRUE(nightModeAtBoot(NightModeBootContext{false, false, true, true, 1200, 420, 180}));
+  EXPECT_FALSE(nightModeAtBoot(NightModeBootContext{true, false, true, true, 1200, 420, 420}));
+  EXPECT_FALSE(nightModeAtBoot(NightModeBootContext{true, false, true, true, 1200, 420, 1199}));
+
+  // Silent maintenance reboot keeps the reader's live state (including manual overrides).
+  EXPECT_FALSE(nightModeAtBoot(NightModeBootContext{false, true, true, true, 1200, 420, 1300}));
+  EXPECT_TRUE(nightModeAtBoot(NightModeBootContext{true, true, true, true, 1200, 420, 600}));
+}
+
+TEST(FrontlightBootPolicy, NightModeScheduleFlipsOnlyOnBoundaryCrossing) {
+  using frontlight::nightModeScheduleStep;
+
+  // First call with unseeded state (-1) seeds tracking without fighting current polarity.
+  const auto seeded = nightModeScheduleStep(true, true, 1200, 420, 1190, -1, false);
+  EXPECT_FALSE(seeded.changed);
+  EXPECT_FALSE(seeded.nightMode);
+  EXPECT_EQ(seeded.nextInside, 0);
+
+  // Crossing 20:00 (0 -> 1) flips night mode on.
+  const auto dusk = nightModeScheduleStep(true, true, 1200, 420, 1200, seeded.nextInside, false);
+  EXPECT_TRUE(dusk.changed);
+  EXPECT_TRUE(dusk.nightMode);
+  EXPECT_EQ(dusk.nextInside, 1);
+
+  // Manual toggle off at 20:15 stays respected while still inside the window.
+  const auto manualOff = nightModeScheduleStep(true, true, 1200, 420, 1215, dusk.nextInside, false);
+  EXPECT_FALSE(manualOff.changed);
+  EXPECT_FALSE(manualOff.nightMode);
+  EXPECT_EQ(manualOff.nextInside, 1);
+
+  // Crossing 07:00 (1 -> 0) when already off reports no redundant change.
+  const auto dawnAlreadyOff = nightModeScheduleStep(true, true, 1200, 420, 420, manualOff.nextInside, false);
+  EXPECT_FALSE(dawnAlreadyOff.changed);
+  EXPECT_FALSE(dawnAlreadyOff.nightMode);
+  EXPECT_EQ(dawnAlreadyOff.nextInside, 0);
+
+  // Crossing 07:00 (1 -> 0) when night mode is on flips back to day mode.
+  const auto dawnFlip = nightModeScheduleStep(true, true, 1200, 420, 420, 1, true);
+  EXPECT_TRUE(dawnFlip.changed);
+  EXPECT_FALSE(dawnFlip.nightMode);
+  EXPECT_EQ(dawnFlip.nextInside, 0);
+
+  // Disabling the schedule resets tracking and leaves polarity untouched.
+  const auto disabled = nightModeScheduleStep(false, true, 1200, 420, 1300, 1, true);
+  EXPECT_FALSE(disabled.changed);
+  EXPECT_TRUE(disabled.nightMode);
+  EXPECT_EQ(disabled.nextInside, -1);
+}

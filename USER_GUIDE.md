@@ -1415,6 +1415,7 @@ is centred.
   Settings' preview and the quote and word selection screens show the page without it.
 - **Night mode** — inverts the screen.
 - **Night Mode Images** *(shown while Night mode is on)* — **Normal Polarity** (default) dithers images cleanly in black and white and keeps photos in their natural polarity while night mode is on; **Invert** lets them invert with the page, which suits white-background diagrams.
+- **Night Mode Schedule**, **Night Mode From**, **Night Mode Until** *(boards with a clock)* — turns Night mode on and off automatically by local time in quarter-hour steps (off by default; default window 20:00 to 07:00). Applied on wake and lazily on page turns when local time crosses either boundary, so a manual toggle holds until the next boundary or wake.
 - **Reader Menu Style** — **List** (the tabbed menu, the default) or **Toolbar**, see
   [section 6](#6-the-in-book-menu).
 - **Customise Status Bar** — see below.
@@ -1462,8 +1463,8 @@ Session**, **Pages to Paragraph**. Alongside them:
 - **Clock Format** (24-hour or 12-hour) and **Clock Synced**.
 - **Time Zone** and **Daylight Saving** are in Settings > System, and on the web settings page.
   The X4 has no clock chip, so it does not show them.
-  Every clock follows them: the status bar and Home clock, the Light Schedule and the dates in
-  your reading history.
+  Every clock follows them: the status bar and Home clock, the Light Schedule, the Night Mode
+  Schedule and the dates in your reading history.
 
 ### 12.3 Controls
 

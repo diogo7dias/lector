@@ -521,6 +521,15 @@ static_assert(clock_zones::UTC_INDEX == 17, "CrossPointSettings::clockTimezone d
                          {StrId::STR_NIGHT_IMAGES_NORMAL, StrId::STR_NIGHT_IMAGES_INVERT}, "nightModeImages",
                          StrId::STR_CAT_READER));
 
+  emit(SettingInfo::Toggle(StrId::STR_NIGHT_MODE_SCHEDULE, &CrossPointSettings::nightModeScheduleEnabled,
+                           "nightModeScheduleEnabled", StrId::STR_CAT_READER));
+  emit(SettingInfo::Value(StrId::STR_NIGHT_MODE_SCHEDULE_ON, &CrossPointSettings::nightModeScheduleOn,
+                          {0, frontlight::SCHEDULE_LAST_STEP, 1}, "nightModeScheduleOn", StrId::STR_CAT_READER)
+           .withMinutesPerStep(frontlight::SCHEDULE_STEP_MINUTES));
+  emit(SettingInfo::Value(StrId::STR_NIGHT_MODE_SCHEDULE_OFF, &CrossPointSettings::nightModeScheduleOff,
+                          {0, frontlight::SCHEDULE_LAST_STEP, 1}, "nightModeScheduleOff", StrId::STR_CAT_READER)
+           .withMinutesPerStep(frontlight::SCHEDULE_STEP_MINUTES));
+
   // --- Controls ---
   emit(SettingInfo::Enum(
       StrId::STR_SIDE_BTN_LAYOUT, &CrossPointSettings::sideButtonLayout,
@@ -891,7 +900,10 @@ inline std::vector<SettingInfo> getSettingsList(const SdCardFontRegistry* regist
                              return s.nameId == StrId::STR_CLOCK || s.nameId == StrId::STR_TIMEZONE ||
                                     s.nameId == StrId::STR_CLOCK_DST || s.nameId == StrId::STR_FRONTLIGHT_SCHEDULE ||
                                     s.nameId == StrId::STR_FRONTLIGHT_SCHEDULE_ON ||
-                                    s.nameId == StrId::STR_FRONTLIGHT_SCHEDULE_OFF;
+                                    s.nameId == StrId::STR_FRONTLIGHT_SCHEDULE_OFF ||
+                                    s.nameId == StrId::STR_NIGHT_MODE_SCHEDULE ||
+                                    s.nameId == StrId::STR_NIGHT_MODE_SCHEDULE_ON ||
+                                    s.nameId == StrId::STR_NIGHT_MODE_SCHEDULE_OFF;
                            }),
             v.end());
   }

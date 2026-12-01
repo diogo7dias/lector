@@ -496,12 +496,29 @@ void setup() {
   // Brightness and warmth always come back; whether the light itself does is
   // FrontlightBootPolicy's call. Inert on a board without a frontlight.
   SETTINGS.clampFrontlightBrightness();
-  // A clock that does not answer leaves the schedule out rather than guessing.
+  // A clock that does not answer leaves both schedules out rather than guessing.
   bool scheduledOn = false;
   uint16_t nowMinutes = 0;
+  const bool needClock = SETTINGS.frontlightScheduleEnabled != 0 || SETTINGS.nightModeScheduleEnabled != 0;
+  const bool hasClock = needClock && halClock.localMinutes(nowMinutes, SETTINGS.clockTimezone, SETTINGS.clockDst);
+  if (SETTINGS.nightModeScheduleEnabled != 0 && hasClock) {
+    const int nightOnMin = SETTINGS.nightModeScheduleOn * frontlight::SCHEDULE_STEP_MINUTES;
+    const int nightOffMin = SETTINGS.nightModeScheduleOff * frontlight::SCHEDULE_STEP_MINUTES;
+    const bool nowInside = frontlight::insideSchedule(nightOnMin, nightOffMin, nowMinutes);
+    frontlight::seedNightModeSchedule(nowInside ? 1 : 0);
+    const uint8_t targetNight = frontlight::nightModeAtBoot({SETTINGS.screenInverted != 0, isSilentReboot, true, true,
+                                                             nightOnMin, nightOffMin, nowMinutes})
+                                    ? 1
+                                    : 0;
+    if (targetNight != SETTINGS.screenInverted) {
+      SETTINGS.screenInverted = targetNight;
+      SETTINGS.saveToFile();
+    }
+    LOG_INF("MAIN", "Night mode schedule: %02u:%02u local, %s", static_cast<unsigned>(nowMinutes / 60),
+            static_cast<unsigned>(nowMinutes % 60), nowInside ? "inside" : "outside");
+  }
   uint8_t bootWarmth = SETTINGS.activeFrontlightWarmth();
-  if (SETTINGS.frontlightScheduleEnabled != 0 &&
-      halClock.localMinutes(nowMinutes, SETTINGS.clockTimezone, SETTINGS.clockDst)) {
+  if (SETTINGS.frontlightScheduleEnabled != 0 && hasClock) {
     const int onMin = SETTINGS.frontlightScheduleOn * frontlight::SCHEDULE_STEP_MINUTES;
     const int offMin = SETTINGS.frontlightScheduleOff * frontlight::SCHEDULE_STEP_MINUTES;
     scheduledOn = frontlight::insideSchedule(onMin, offMin, nowMinutes);
