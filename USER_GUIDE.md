@@ -757,7 +757,8 @@ and edits Wi-Fi networks and OPDS servers at `http://<device-ip>/settings`. It a
 **WebDAV**, so the card can be mounted as a network drive.
 
 The home page shows battery charge, free card space, and the books you have in progress.
-The file manager can zip several selected files into one download, **Fetch from URL**
+The file manager can upload individual files or a whole folder (including nested subfolders, via
+**Choose Folder** or drag-and-drop), zip several selected files into one download, **Fetch from URL**
 hands the reader a link so it downloads the file itself instead of you uploading it, and
 **Send Article** uploads pasted text to `/articles/`: Markdown goes up as a `.md` file for the
 Markdown reader, and plain text or HTML becomes a single-chapter EPUB3 built in the browser.

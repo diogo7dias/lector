@@ -281,6 +281,43 @@
       color: var(--ink);
       font-weight: 700;
     }
+    .folder-pick-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    .folder-pick-btn {
+      padding: 6px 14px;
+      border: 2px solid var(--ink);
+      background: var(--paper);
+      color: var(--ink);
+      cursor: pointer;
+      font-size: 0.9em;
+      font-weight: 600;
+      font-family: inherit;
+    }
+    .folder-pick-btn:not(:disabled):hover {
+      background: var(--ink);
+      color: var(--paper);
+    }
+    .folder-pick-btn:disabled {
+      color: var(--faint);
+      border-color: var(--faint);
+      cursor: not-allowed;
+    }
+    .folder-pick-summary {
+      font-size: 0.85em;
+      color: var(--muted);
+      flex: 1;
+      text-align: left;
+      word-break: break-word;
+    }
+    .folder-pick-summary.error {
+      color: var(--ink);
+      font-weight: 700;
+    }
     .upload-btn {
       background: var(--ink);
       color: var(--paper);
@@ -1420,12 +1457,17 @@
 <div class="modal-overlay" id="uploadModal">
   <div class="modal">
     <button class="modal-close" id="uploadModalClose" onclick="closeUploadModal()">&times;</button>
-    <h3>📤 Upload file</h3>
+    <h3>📤 Upload files or folder</h3>
     <div class="upload-form">
-      <p class="file-info">Select a file to upload to <strong id="uploadPathDisplay"></strong></p>
+      <p class="file-info">Select files or a folder to upload to <strong id="uploadPathDisplay"></strong></p>
       <div class="drop-zone" id="dropZone">
-        <input type="file" id="fileInput" onchange="validateFile()" multiple>
-        <p class="drop-zone-hint">⬇ Drop files here — or click to browse</p>
+        <input type="file" id="fileInput" onchange="handleFilesSelected()" multiple>
+        <p class="drop-zone-hint">⬇ Drop files or a folder here, or click to browse</p>
+      </div>
+      <div class="folder-pick-row">
+        <input type="file" id="folderInput" webkitdirectory directory multiple style="display:none" onchange="handleFolderSelected()">
+        <button type="button" class="folder-pick-btn" id="chooseFolderBtn" onclick="document.getElementById('folderInput').click()">📁 Choose Folder</button>
+        <span class="folder-pick-summary" id="folderPickSummary"></span>
       </div>
       <div class="picker-columns" id="pickerColumns">
         <div class="convert-options" id="convertOptions" style="display:none;">
@@ -2044,7 +2086,13 @@
     }
     // Process running: stop it, keep modal open for retry
     operationCancelled = true;
-    if (currentUploadWs) { currentUploadWs.close(); currentUploadWs = null; }
+    if (currentUploadWs) {
+      if (currentUploadWs.readyState === WebSocket.OPEN) {
+        try { currentUploadWs.send('CANCEL'); } catch (e) {}
+      }
+      currentUploadWs.close();
+      currentUploadWs = null;
+    }
     if (currentUploadXhr) { currentUploadXhr.abort(); currentUploadXhr = null; }
     // isUploadInProgress and UI are restored by restoreAfterCancel() from the async handlers
   }
@@ -2054,6 +2102,10 @@
     isUploadInProgress = false;
     document.getElementById('uploadModalClose').classList.remove('disabled');
     document.getElementById('fileInput').disabled = false;
+    const folderInput = document.getElementById('folderInput');
+    if (folderInput) folderInput.disabled = false;
+    const chooseFolderBtn = document.getElementById('chooseFolderBtn');
+    if (chooseFolderBtn) chooseFolderBtn.disabled = false;
     const progressFill = document.getElementById('progress-fill');
     const progressText = document.getElementById('progress-text');
     progressFill.style.width = '0%';
@@ -2075,6 +2127,19 @@
     fileInput.value = '';
     fileInput.classList.remove('has-files');
     fileInput.disabled = false;
+    const folderInput = document.getElementById('folderInput');
+    if (folderInput) {
+      folderInput.value = '';
+      folderInput.disabled = false;
+    }
+    const chooseFolderBtn = document.getElementById('chooseFolderBtn');
+    if (chooseFolderBtn) chooseFolderBtn.disabled = false;
+    const folderSummary = document.getElementById('folderPickSummary');
+    if (folderSummary) {
+      folderSummary.textContent = '';
+      folderSummary.classList.remove('error');
+    }
+    selectedUploadEntries = [];
     const uploadBtn = document.getElementById('uploadBtn');
     uploadBtn.disabled = true;
     uploadBtn.style.display = 'block';
@@ -2164,8 +2229,7 @@
     
     // When expanding, show image picker if an EPUB is selected
     if (isExpanding) {
-      const fileInput = document.getElementById('fileInput');
-      const files = fileInput.files;
+      const files = getSelectedUploadFiles();
       if (files.length === 1 && files[0].name.toLowerCase().endsWith('.epub')) {
         showImagePicker(files[0]).catch(err => console.error('Image picker error:', err));
       }
@@ -3231,6 +3295,190 @@
     if (uploadBtn) uploadBtn.style.display = 'block';
   }
 
+  // --- FOLDER_UPLOAD_START ---
+  const UPLOAD_MAX_DEPTH = 16;
+  const UPLOAD_MAX_PATH_LEN = 240;
+  const UPLOAD_PROTECTED_NAMES = new Set(['system volume information', 'xtcache']);
+
+  function isSafeUploadSegment(seg) {
+    return typeof seg === 'string' && seg.length > 0 && seg !== '.' && seg !== '..' && !/[\/\\]/.test(seg);
+  }
+
+  function isHiddenUploadSegment(seg) {
+    return typeof seg === 'string' && seg.trimStart().startsWith('.');
+  }
+
+  function isProtectedUploadSegment(seg) {
+    if (isHiddenUploadSegment(seg)) return true;
+    const trimmed = seg.trim().replace(/[. ]+$/, '').toLowerCase();
+    return UPLOAD_PROTECTED_NAMES.has(trimmed);
+  }
+
+  function joinWebPath(basePath, relDir) {
+    const cleanBase = (!basePath || basePath === '/') ? '' : ('/' + basePath.replace(/^\/+|\/+$/g, ''));
+    const cleanRel = (!relDir) ? '' : relDir.replace(/^\/+|\/+$/g, '');
+    if (!cleanRel) return cleanBase || '/';
+    return cleanBase + '/' + cleanRel;
+  }
+
+  // Validate and normalize a file/folder selection before uploading any byte.
+  // rawItems: [{ file, relativePath }] where relativePath is '' for plain files or
+  // 'Folder/Sub/book.epub' for folder picks/drops.
+  function prepareUploadEntries(rawItems, basePath) {
+    const entries = [];
+    const folderSet = new Set();
+    let skippedHidden = 0;
+    const baseDepth = (!basePath || basePath === '/') ? 0 : basePath.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean).length;
+
+    for (const item of rawItems) {
+      const file = item.file;
+      const rawRel = (item.relativePath || '').normalize('NFC');
+      const isFolderItem = rawRel.length > 0;
+
+      if (isFolderItem) {
+        if (rawRel.includes('\\')) {
+          return { ok: false, error: 'Invalid path: ' + rawRel, entries: [], folders: 0, skippedHidden };
+        }
+        const stripped = rawRel.startsWith('/') ? rawRel.slice(1) : rawRel;
+        const parts = stripped.split('/');
+        if (parts.some(p => !isSafeUploadSegment(p))) {
+          return { ok: false, error: 'Invalid path: ' + rawRel, entries: [], folders: 0, skippedHidden };
+        }
+        if (parts.some(p => isHiddenUploadSegment(p))) {
+          skippedHidden++;
+          continue;
+        }
+        const fileName = parts[parts.length - 1];
+        const dirParts = parts.slice(0, -1);
+        if (parts.some(p => isProtectedUploadSegment(p))) {
+          return { ok: false, error: 'Protected name in folder: ' + rawRel, entries: [], folders: 0, skippedHidden };
+        }
+        if (/\.part$/i.test(fileName)) {
+          return { ok: false, error: 'Cannot upload .part file: ' + rawRel, entries: [], folders: 0, skippedHidden };
+        }
+        if (baseDepth + dirParts.length > UPLOAD_MAX_DEPTH) {
+          return { ok: false, error: 'Folder nesting too deep: ' + rawRel, entries: [], folders: 0, skippedHidden };
+        }
+        const relDir = dirParts.join('/');
+        const fullDir = joinWebPath(basePath, relDir);
+        const partialLen = (fullDir === '/' ? 1 : fullDir.length + 1) + fileName.length + 5;
+        if (partialLen > UPLOAD_MAX_PATH_LEN) {
+          return { ok: false, error: 'Path too long: ' + rawRel, entries: [], folders: 0, skippedHidden };
+        }
+        if (relDir) folderSet.add(relDir);
+        entries.push({ file, relDir, displayPath: relDir ? relDir + '/' + fileName : fileName });
+      } else {
+        const fileName = (file.name || '').normalize('NFC');
+        if (!isSafeUploadSegment(fileName)) {
+          return { ok: false, error: 'Invalid file name: ' + fileName, entries: [], folders: 0, skippedHidden };
+        }
+        if (isProtectedUploadSegment(fileName)) {
+          return { ok: false, error: 'Protected file name: ' + fileName, entries: [], folders: 0, skippedHidden };
+        }
+        if (/\.part$/i.test(fileName)) {
+          return { ok: false, error: 'Cannot upload .part file: ' + fileName, entries: [], folders: 0, skippedHidden };
+        }
+        const fullDir = joinWebPath(basePath, '');
+        const partialLen = (fullDir === '/' ? 1 : fullDir.length + 1) + fileName.length + 5;
+        if (partialLen > UPLOAD_MAX_PATH_LEN) {
+          return { ok: false, error: 'Path too long: ' + fileName, entries: [], folders: 0, skippedHidden };
+        }
+        entries.push({ file, relDir: '', displayPath: fileName });
+      }
+    }
+
+    return { ok: true, error: '', entries, folders: folderSet.size, skippedHidden };
+  }
+  // --- FOLDER_UPLOAD_END ---
+
+  let selectedUploadEntries = [];
+
+  function getSelectedUploadFiles() {
+    return selectedUploadEntries.map(e => e.file);
+  }
+
+  function setFolderPickSummary(text, isError) {
+    const el = document.getElementById('folderPickSummary');
+    if (!el) return;
+    el.textContent = text || '';
+    el.classList.toggle('error', !!isError);
+  }
+
+  function applySelectedUploadItems(rawItems, fromFolder) {
+    const prepared = prepareUploadEntries(rawItems, currentPath);
+    if (!prepared.ok) {
+      selectedUploadEntries = [];
+      setFolderPickSummary(prepared.error, true);
+      validateFile();
+      return;
+    }
+    selectedUploadEntries = prepared.entries;
+    if (fromFolder) {
+      if (prepared.entries.length === 0) {
+        const note = prepared.skippedHidden > 0 ? ' (only hidden files found)' : '';
+        setFolderPickSummary('No uploadable files in selected folder' + note, true);
+      } else {
+        const fileWord = prepared.entries.length === 1 ? 'file' : 'files';
+        const dirWord = prepared.folders === 1 ? 'folder' : 'folders';
+        const skipNote = prepared.skippedHidden > 0 ? ', ' + prepared.skippedHidden + ' hidden skipped' : '';
+        setFolderPickSummary(prepared.entries.length + ' ' + fileWord + ' in ' + prepared.folders + ' ' + dirWord + skipNote, false);
+      }
+    } else {
+      setFolderPickSummary('', false);
+    }
+    validateFile();
+  }
+
+  function handleFilesSelected() {
+    const fileInput = document.getElementById('fileInput');
+    const folderInput = document.getElementById('folderInput');
+    if (folderInput) folderInput.value = '';
+    const rawItems = Array.from(fileInput.files || []).map(file => ({ file, relativePath: '' }));
+    applySelectedUploadItems(rawItems, false);
+  }
+
+  function handleFolderSelected() {
+    const folderInput = document.getElementById('folderInput');
+    const fileInput = document.getElementById('fileInput');
+    if (fileInput) {
+      fileInput.value = '';
+      fileInput.classList.remove('has-files');
+    }
+    const rawItems = Array.from(folderInput.files || []).map(file => ({
+      file,
+      relativePath: file.webkitRelativePath || file.name
+    }));
+    applySelectedUploadItems(rawItems, true);
+  }
+
+  function readAllDirectoryEntries(reader) {
+    return new Promise((resolve, reject) => {
+      const results = [];
+      function readBatch() {
+        reader.readEntries(batch => {
+          if (!batch.length) return resolve(results);
+          results.push(...batch);
+          readBatch();
+        }, reject);
+      }
+      readBatch();
+    });
+  }
+
+  async function collectDroppedEntry(entry, prefix, out) {
+    if (entry.isFile) {
+      const file = await new Promise((resolve, reject) => entry.file(resolve, reject));
+      const rel = prefix ? prefix + '/' + entry.name : '';
+      out.push({ file, relativePath: rel });
+    } else if (entry.isDirectory) {
+      const nextPrefix = prefix ? prefix + '/' + entry.name : entry.name;
+      const children = await readAllDirectoryEntries(entry.createReader());
+      for (const child of children) {
+        await collectDroppedEntry(child, nextPrefix, out);
+      }
+    }
+  }
+
   // Set up file input click listener once
   (function setupFileInputListener() {
     const fileInput = document.getElementById('fileInput');
@@ -3239,17 +3487,14 @@
     fileInput.addEventListener('click', function() {
       // Small delay to allow browser to process click before checking files
       setTimeout(() => {
-        if (fileInput.files.length === 0) {
+        if (selectedUploadEntries.length === 0) {
           clearImagePicker();
           document.getElementById('uploadBtn').disabled = true;
         }
       }, 10);
     });
 
-    // Drag-and-drop: route dropped files through the existing file input so the
-    // normal validateFile() pipeline (EPUB optimize options, batch mode, upload)
-    // runs unchanged. Assigning input.files via DataTransfer is supported in all
-    // current Chromium/Firefox/Safari, which is what the device serves the page to.
+    // Drag-and-drop: accepts both individual files and whole folders (via webkitGetAsEntry).
     const dropZone = document.getElementById('dropZone');
     if (dropZone) {
       // dragenter/dragleave fire for child elements too; a counter avoids the
@@ -3288,13 +3533,46 @@
         if (dragDepth === 0) dropZone.classList.remove('dragover');
       });
 
-      dropZone.addEventListener('drop', function(e) {
+      dropZone.addEventListener('drop', async function(e) {
         e.preventDefault();
         dragDepth = 0;
         dropZone.classList.remove('dragover');
 
         // Don't let a drop disrupt an in-flight transfer.
         if (uploadBusy()) return;
+
+        const items = e.dataTransfer && e.dataTransfer.items;
+        const folderInput = document.getElementById('folderInput');
+        if (folderInput) folderInput.value = '';
+
+        if (items && items.length > 0 && typeof items[0].webkitGetAsEntry === 'function') {
+          const entries = [];
+          let hasDirectory = false;
+          for (const item of Array.from(items)) {
+            const entry = item.webkitGetAsEntry();
+            if (entry) {
+              if (entry.isDirectory) hasDirectory = true;
+              entries.push(entry);
+            }
+          }
+          if (hasDirectory) {
+            try {
+              const collected = [];
+              for (const entry of entries) {
+                await collectDroppedEntry(entry, '', collected);
+              }
+              fileInput.value = '';
+              fileInput.classList.remove('has-files');
+              applySelectedUploadItems(collected, true);
+              return;
+            } catch (err) {
+              setFolderPickSummary('Could not read dropped folder: ' + err.message, true);
+              selectedUploadEntries = [];
+              validateFile();
+              return;
+            }
+          }
+        }
 
         const dropped = e.dataTransfer && e.dataTransfer.files;
         if (!dropped || dropped.length === 0) return;
@@ -3304,7 +3582,7 @@
         for (const file of dropped) dt.items.add(file);
         fileInput.files = dt.files;
 
-        validateFile();
+        handleFilesSelected();
       });
     }
   })();
@@ -3312,12 +3590,12 @@
   function validateFile() {
     const fileInput = document.getElementById('fileInput');
     const uploadBtn = document.getElementById('uploadBtn');
-    const files = fileInput.files;
+    const files = getSelectedUploadFiles();
     const convertOptions = document.getElementById('convertOptions');
-    fileInput.classList.toggle('has-files', files.length > 0);
+    fileInput.classList.toggle('has-files', files.length > 0 && fileInput.files && fileInput.files.length > 0);
 
     // Show convert options only when at least one selected file is an EPUB.
-    const hasEpub = Array.from(files).some(f => f.name.toLowerCase().endsWith('.epub'));
+    const hasEpub = files.some(f => f.name.toLowerCase().endsWith('.epub'));
     if (files.length > 0 && hasEpub) {
       convertOptions.style.display = 'block';
       toggleConvertOptions();
@@ -3982,8 +4260,13 @@ function reserveAvailableUploadFilename(fileName, usedFileNames) {
   return candidateName;
 }
 
-async function fetchExistingUploadNames() {
-  const response = await fetch('/api/files?path=' + encodeURIComponent(currentPath) + '&_=' + Date.now());
+async function fetchExistingUploadNames(targetPath) {
+  const dir = targetPath || currentPath;
+  const response = await fetch('/api/files?path=' + encodeURIComponent(dir) + '&_=' + Date.now());
+  if (response.status === 404) {
+    // Nested folder does not exist on the card yet: no existing files to collide with.
+    return new Set();
+  }
   if (!response.ok) {
     throw new Error(response.status + ' ' + response.statusText);
   }
@@ -4030,7 +4313,7 @@ async function crc32OfPrefix(file, length) {
 }
 
 // Upload file via WebSocket (faster, binary protocol)
-function uploadFileWebSocket(file, onProgress, onComplete, onError) {
+function uploadFileWebSocket(file, targetPath, onProgress, onComplete, onError) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(getWsUrl());
     currentUploadWs = ws;
@@ -4042,9 +4325,9 @@ function uploadFileWebSocket(file, onProgress, onComplete, onError) {
     ws.binaryType = 'arraybuffer';
 
     ws.onopen = function() {
-      console.log('[WS] Connected, starting upload:', file.name);
+      console.log('[WS] Connected, starting upload:', file.name, 'to', targetPath);
       // Send start message: START:<filename>:<size>:<path>
-      ws.send(`START:${file.name}:${file.size}:${currentPath}`);
+      ws.send(`START:${file.name}:${file.size}:${targetPath}`);
     };
 
     ws.onmessage = async function(event) {
@@ -4165,14 +4448,14 @@ function uploadFileWebSocket(file, onProgress, onComplete, onError) {
 }
 
 // Upload file via HTTP (fallback method)
-function uploadFileHTTP(file, onProgress, onComplete, onError) {
+function uploadFileHTTP(file, targetPath, onProgress, onComplete, onError) {
   return new Promise((resolve, reject) => {
     const formData = new FormData();
     formData.append('file', file);
 
     const xhr = new XMLHttpRequest();
     currentUploadXhr = xhr;
-    xhr.open('POST', '/upload?path=' + encodeURIComponent(currentPath), true);
+    xhr.open('POST', '/upload?path=' + encodeURIComponent(targetPath) + '&size=' + encodeURIComponent(file.size), true);
 
     xhr.upload.onprogress = function(e) {
       if (e.lengthComputable && onProgress) {
@@ -4212,18 +4495,20 @@ async function uploadFile() {
   if (isUploadInProgress) return;
 
   const fileInput = document.getElementById('fileInput');
-  const files = Array.from(fileInput.files);
+  const folderInput = document.getElementById('folderInput');
+  const chooseFolderBtn = document.getElementById('chooseFolderBtn');
+  const uploadEntries = selectedUploadEntries.slice();
   const convertEnabled = document.getElementById('convertBeforeUpload').checked;
 
-  if (files.length === 0) {
-    alert('Please select at least one file!');
+  if (uploadEntries.length === 0) {
+    alert('Please select at least one file or folder!');
     return;
   }
 
   isUploadInProgress = true;
-  let usedFileNames;
+  const usedNamesByDir = new Map();
   try {
-    usedFileNames = await fetchExistingUploadNames();
+    usedNamesByDir.set(currentPath, await fetchExistingUploadNames(currentPath));
   } catch (error) {
     isUploadInProgress = false;
     alert('Failed to check existing files: ' + error.message);
@@ -4235,6 +4520,8 @@ async function uploadFile() {
   const myGeneration = uploadGeneration;
   document.getElementById('uploadModalClose').classList.add('disabled');
   fileInput.disabled = true;
+  if (folderInput) folderInput.disabled = true;
+  if (chooseFolderBtn) chooseFolderBtn.disabled = true;
 
   const progressContainer = document.getElementById('progress-container');
   const progressFill = document.getElementById('progress-fill');
@@ -4249,7 +4536,7 @@ async function uploadFile() {
   let useWebSocket = true; // Try WebSocket first
 
   // Check if we should use batch logging mode
-  const epubFilesToConvert = files.filter(f => f.name.toLowerCase().endsWith('.epub') && convertEnabled);
+  const epubFilesToConvert = uploadEntries.filter(e => e.file.name.toLowerCase().endsWith('.epub') && convertEnabled);
   const useBatchLog = epubFilesToConvert.length > 1 && exportLogCheckbox && exportLogCheckbox.checked;
 
   // Start batch log mode if needed
@@ -4259,7 +4546,7 @@ async function uploadFile() {
   }
 
   async function uploadNextFile() {
-    if (currentIndex >= files.length) {
+    if (currentIndex >= uploadEntries.length) {
       // All files processed - show summary
       if (failedFiles.length === 0) {
         progressFill.style.backgroundColor = '#000';
@@ -4279,7 +4566,7 @@ async function uploadFile() {
       } else {
         progressFill.style.backgroundColor = '#000';
         const failedList = failedFiles.map(f => f.name).join(', ');
-        progressText.textContent = `${files.length - failedFiles.length}/${files.length} uploaded. Failed: ${failedList}`;
+        progressText.textContent = `${uploadEntries.length - failedFiles.length}/${uploadEntries.length} uploaded. Failed: ${failedList}`;
 
         // Add upload errors to batch log
         if (useBatchLog) {
@@ -4304,8 +4591,11 @@ async function uploadFile() {
       return;
     }
 
-    let file = files[currentIndex];
+    const entry = uploadEntries[currentIndex];
+    let file = entry.file;
     const originalFile = file;
+    const relDir = entry.relDir || '';
+    const targetPath = joinWebPath(currentPath, relDir);
     // Reset progress bar instantly without transition when starting a new file
     progressFill.classList.add('no-transition');
     progressFill.style.width = '0%';
@@ -4324,11 +4614,21 @@ async function uploadFile() {
     if (isEpub && document.getElementById('renameFromMetadataToggle').checked) {
       const originalName = file.name;
       progressText.style.color = '';
-      progressText.textContent = `Reading metadata for ${file.name} (${currentIndex + 1}/${files.length})...`;
+      progressText.textContent = `Reading metadata for ${file.name} (${currentIndex + 1}/${uploadEntries.length})...`;
       file = await maybeRenameEbookFile(file);
       if (file.name !== originalName) {
         console.log(`[Upload] Renamed from metadata: ${originalName} -> ${file.name}`);
       }
+    }
+
+    let usedFileNames = usedNamesByDir.get(targetPath);
+    if (!usedFileNames) {
+      try {
+        usedFileNames = await fetchExistingUploadNames(targetPath);
+      } catch (err) {
+        usedFileNames = new Set();
+      }
+      usedNamesByDir.set(targetPath, usedFileNames);
     }
 
     const availableName = reserveAvailableUploadFilename(file.name, usedFileNames);
@@ -4339,18 +4639,19 @@ async function uploadFile() {
       });
     }
 
+    const displayName = relDir ? relDir + '/' + file.name : file.name;
     const methodText = useWebSocket ? ' [WS]' : ' [HTTP]';
     const stageText = needsConversion ? 'Converting & uploading' : 'Uploading';
     progressText.style.color = '';
-    progressText.textContent = `${stageText} ${file.name} (${currentIndex + 1}/${files.length})${methodText}`;
+    progressText.textContent = `${stageText} ${displayName} (${currentIndex + 1}/${uploadEntries.length})${methodText}`;
 
     const onProgress = (loaded, total) => {
-      const uploadPercent = Math.round((loaded / total) * 100);
+      const uploadPercent = total > 0 ? Math.round((loaded / total) * 100) : 100;
       // If conversion succeeded, display goes from 50-100%, otherwise 0-100%
       const displayPercent = conversionSucceeded ? 50 + Math.round(uploadPercent / 2) : uploadPercent;
       progressFill.style.width = displayPercent + '%';
       const prefix = conversionSucceeded ? 'Converting & uploading' : 'Uploading';
-      progressText.textContent = `${prefix} ${file.name} (${currentIndex + 1}/${files.length})${methodText} — ${uploadPercent}%`;
+      progressText.textContent = `${prefix} ${displayName} (${currentIndex + 1}/${uploadEntries.length})${methodText} — ${uploadPercent}%`;
     };
 
     const onComplete = () => {
@@ -4358,7 +4659,7 @@ async function uploadFile() {
       // Consider it successful only if conversion didn't fail
       if (useBatchLog && needsConversion) {
         const ok = !conversionFailed && conversionSucceeded;
-        saveToFileBatchLog(file.name, ok, ok ? convOriginalSize : 0, ok ? convNewSize : 0);
+        saveToFileBatchLog(displayName, ok, ok ? convOriginalSize : 0, ok ? convNewSize : 0);
       }
 
       currentIndex++;
@@ -4371,10 +4672,10 @@ async function uploadFile() {
         logError(`Upload failed: ${error}`);
         // Preserve conversion size totals when the convert step succeeded but
         // the upload failed; otherwise nothing was produced and 0/0 is correct.
-        saveToFileBatchLog(file.name, false, convOriginalSize, convNewSize);
+        saveToFileBatchLog(displayName, false, convOriginalSize, convNewSize);
       }
 
-      failedFiles.push({ name: file.name, error: error, file: originalFile });
+      failedFiles.push({ name: displayName, relDir, error: error, file: originalFile });
 
       // If network error, mark all remaining files as failed and show retry banner
       if (error.includes('connection failed') || error.includes('Network error') ||
@@ -4382,12 +4683,14 @@ async function uploadFile() {
         console.log(`[Network] Network error detected: ${error}`);
 
         // Add all remaining files to failed list
-        const remainingFiles = files.slice(currentIndex + 1);
-        remainingFiles.forEach(remainingFile => {
+        const remainingEntries = uploadEntries.slice(currentIndex + 1);
+        remainingEntries.forEach(rem => {
+          const remName = rem.relDir ? rem.relDir + '/' + rem.file.name : rem.file.name;
           failedFiles.push({
-            name: remainingFile.name,
+            name: remName,
+            relDir: rem.relDir || '',
             error: 'Network error - upload interrupted',
-            file: remainingFile
+            file: rem.file
           });
         });
 
@@ -4408,7 +4711,7 @@ async function uploadFile() {
       // Convert EPUB if needed
       if (needsConversion) {
         progressFill.style.backgroundColor = '#000';
-        progressText.textContent = `Converting ${file.name} (${currentIndex + 1}/${files.length})...`;
+        progressText.textContent = `Converting ${displayName} (${currentIndex + 1}/${uploadEntries.length})...`;
 
         // Clear log for single file mode, or just add separator for batch mode
         if (!useBatchLog) {
@@ -4449,7 +4752,7 @@ async function uploadFile() {
           }
 
           // If conversion fails, try uploading original file
-          progressText.textContent = `Conversion failed, uploading original ${file.name}...`;
+          progressText.textContent = `Conversion failed, uploading original ${displayName}...`;
           progressFill.style.backgroundColor = '#000';
           // Reset progress bar to 0% for original file upload
           progressFill.style.width = '0%';
@@ -4457,13 +4760,13 @@ async function uploadFile() {
       }
 
       if (useWebSocket) {
-        await uploadFileWebSocket(file, onProgress, null, null);
+        await uploadFileWebSocket(file, targetPath, onProgress, null, null);
       } else {
-        await uploadFileHTTP(file, onProgress, null, null);
+        await uploadFileHTTP(file, targetPath, onProgress, null, null);
       }
       // Ensure progress bar shows 100% before moving to next file
       progressFill.style.width = '100%';
-      progressText.textContent = `Upload complete: ${file.name}`;
+      progressText.textContent = `Upload complete: ${displayName}`;
       onComplete();
     } catch (error) {
       if (operationCancelled) { if (uploadGeneration === myGeneration) restoreAfterCancel(); return; }
@@ -4479,7 +4782,7 @@ async function uploadFile() {
         useWebSocket = false;
         // Retry this file with HTTP
         try {
-          await uploadFileHTTP(file, onProgress, null, null);
+          await uploadFileHTTP(file, targetPath, onProgress, null, null);
           onComplete();
         } catch (httpError) {
           onError(httpError.message);
@@ -4529,12 +4832,16 @@ function retrySingleUpload(index) {
   const failedFile = failedUploadsGlobal[index];
   if (!failedFile) return;
 
-  // Create a DataTransfer to set the file input
-  const dt = new DataTransfer();
-  dt.items.add(failedFile.file);
+  const rawItem = {
+    file: failedFile.file,
+    relativePath: failedFile.relDir ? failedFile.relDir + '/' + failedFile.file.name : ''
+  };
 
-  const fileInput = document.getElementById('fileInput');
-  fileInput.files = dt.files;
+  if (!failedFile.relDir) {
+    const dt = new DataTransfer();
+    dt.items.add(failedFile.file);
+    document.getElementById('fileInput').files = dt.files;
+  }
 
   // Remove this file from failed list
   failedUploadsGlobal.splice(index, 1);
@@ -4544,30 +4851,35 @@ function retrySingleUpload(index) {
     dismissFailedUploads();
   }
 
-  // Open modal and trigger upload
+  // Open modal and populate selection
   openUploadModal();
-  validateFile();
+  applySelectedUploadItems([rawItem], !!failedFile.relDir);
 }
 
 function retryAllFailedUploads() {
   if (failedUploadsGlobal.length === 0) return;
 
-  // Create a DataTransfer with all failed files
-  const dt = new DataTransfer();
-  failedUploadsGlobal.forEach(failedFile => {
-    dt.items.add(failedFile.file);
-  });
+  const rawItems = failedUploadsGlobal.map(failedFile => ({
+    file: failedFile.file,
+    relativePath: failedFile.relDir ? failedFile.relDir + '/' + failedFile.file.name : ''
+  }));
+  const hasFolder = failedUploadsGlobal.some(f => !!f.relDir);
 
-  const fileInput = document.getElementById('fileInput');
-  fileInput.files = dt.files;
+  if (!hasFolder) {
+    const dt = new DataTransfer();
+    failedUploadsGlobal.forEach(failedFile => {
+      dt.items.add(failedFile.file);
+    });
+    document.getElementById('fileInput').files = dt.files;
+  }
 
   // Clear failed files list
   failedUploadsGlobal = [];
   dismissFailedUploads();
 
-  // Open modal and trigger upload
+  // Open modal and populate selection
   openUploadModal();
-  validateFile();
+  applySelectedUploadItems(rawItems, hasFolder);
 }
 
   function createFolder() {
