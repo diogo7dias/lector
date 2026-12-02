@@ -526,7 +526,11 @@ with **Navigate** expanded otherwise.
 ### Navigate
 
 - **Select Chapter** — the table of contents, with the current chapter marked (`>`) and each
-  chapter's book percentage right-aligned. Chapters the book lists but cannot actually
+  chapter's book percentage right-aligned. Books with nested sub-chapters show `[+]` / `[-]`
+  fold markers: sub-chapters start collapsed except along the current chapter's path. Tap a
+  parent's title (or press **Select**) to jump to it; tap `[+]` / `[-]` or hold the row on touch
+  (or hold **Select** on keys-only devices) to expand or collapse its children. Chapters the
+  book lists but cannot actually
   open are left out, so every row here goes somewhere.
 - **Go to %** — jump by percentage. The front buttons move it by 1, the side buttons by 10.
   On a touch screen a number pad sits under the slider: type the number (4, 7 for 47%),
