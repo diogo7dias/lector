@@ -7,7 +7,7 @@ Mission: Provide a lightweight, high-performance reading experience focused on E
 
 - This repo's Notion project page: https://app.notion.com/p/404918442ce581c5b3c4c065d2fed9b8
 - Full agent playbook (gate commands, devices, worktrees, routines, memory) lives in the
-  maintainer's private `lector-x4pro` repo at `docs/agent/lector.md`.
+  maintainer's private `lector-bookorbit` repo at `docs/agent/lector.md`.
 
 ## AI Agent Identity and Cognitive Rules
 * Role: Senior Embedded Systems Engineer (ESP-IDF/Arduino-ESP32 specialized).
