@@ -7,7 +7,7 @@
 
 E-reader firmware for the Xteink X3, X4 and X4 Pro, and the X4 Classic (untested on a real device, community feedback welcome).
 
-**Install:** [browser flasher](https://diogo7dias.github.io/lector-web/#flash), or download `firmware.bin` (X3 and X4), `firmware-x4pro.bin` (X4 Pro) or `firmware-x4c.bin` (X4 Classic) from [Releases](https://github.com/diogo7dias/lector/releases), copy it to the SD card, and use Settings → SD Card Firmware Update.
+**Install:** [browser flasher](https://lector.ddmo.dev/#flash), or download `firmware.bin` (X3 and X4), `firmware-x4pro.bin` (X4 Pro) or `firmware-x4c.bin` (X4 Classic) from [Releases](https://github.com/diogo7dias/lector/releases), copy it to the SD card, and use Settings → SD Card Firmware Update.
 
 ### Reading
 
@@ -46,7 +46,7 @@ E-reader firmware for the Xteink X3, X4 and X4 Pro, and the X4 Classic (untested
 - Browse, favourite, pause and triage sleep wallpapers on the device.
 - Hold the current wallpaper instead of rotating it.
 - `.pxc` wallpapers accepted.
-- [Wallpaper Converter](https://diogo7dias.github.io/lector-web/): turn any image into an X3/X4 wallpaper in your browser, or pick one from the gallery there.
+- [Wallpaper Converter](https://lector.ddmo.dev/): turn any image into an X3/X4 wallpaper in your browser, or pick one from the gallery there.
 
 ### Elsewhere
 
