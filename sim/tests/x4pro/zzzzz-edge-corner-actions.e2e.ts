@@ -49,15 +49,13 @@ test('custom corner tap and edge swipe actions fire without gesture conflict', a
   await home.click();
   await expect(activity).toHaveText('Home', { timeout: 30_000 });
 
-  // Open a book (from Recents if present, else Browse Files).
+  // Open an EPUB by its Library row, which no earlier suite moves. Home's first row can be the
+  // one-page TXT book, where the next swipe lands on End of Book and the corners do nothing.
   const openBook = async () => {
-    if ((await ink(0, 200, 480, 60)) > 500) {
-      await tapOnce(240, 259);
-    } else {
-      await tapOnce(240, 517); // Browse Files
-      await expect(activity).toHaveText('FileBrowser', { timeout: 30_000 });
-      await tapOnce(150, 279); // test_kerning_ligature.epub
-    }
+    await tapOnce(240, 570); // Library
+    await expect(activity).toHaveText('Library', { timeout: 30_000 });
+    await expect.poll(() => ink(0, 60, 480, 120), { timeout: 60_000 }).toBeGreaterThan(1_000);
+    await tapOnce(240, 128); // JPEG Image Tests (test_jpeg_images.epub), always row 0
     await expect(activity).toHaveText('EpubReader', { timeout: 60_000 });
     await settle();
   };
