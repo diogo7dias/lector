@@ -1,14 +1,23 @@
 #include <gtest/gtest.h>
 
+#include "ReleaseUrls.h"
 #include "TrustedRoots.h"
 
 using trusted_roots::forUrl;
 
 TEST(TrustedRoots, TheFirmwareUpdateHostsAreVerified) {
-  EXPECT_EQ(forUrl("https://api.github.com/repos/diogo7dias/lector/releases/latest"), trusted_roots::GITHUB);
-  EXPECT_EQ(forUrl("https://github.com/diogo7dias/lector/releases/download/x/firmware.bin"), trusted_roots::GITHUB);
+  EXPECT_EQ(forUrl(release_urls::LATEST), trusted_roots::GITHUB);
+  EXPECT_EQ(forUrl(release_urls::LIST), trusted_roots::GITHUB);
+  EXPECT_EQ(forUrl("https://github.com/any-owner/lector/releases/download/x/firmware.bin"), trusted_roots::GITHUB);
   EXPECT_EQ(forUrl("https://release-assets.githubusercontent.com/a?b=c"), trusted_roots::GITHUB);
   EXPECT_EQ(forUrl("HTTPS://API.GITHUB.COM:443/x"), trusted_roots::GITHUB);
+}
+
+// The update check must outlive a rename of the GitHub account: the repository goes by its
+// id, never by owner/name.
+TEST(ReleaseUrls, NameTheRepositoryByItsId) {
+  EXPECT_STREQ(release_urls::LATEST, "https://api.github.com/repositories/1289221091/releases/latest");
+  EXPECT_STREQ(release_urls::LIST, "https://api.github.com/repositories/1289221091/releases?per_page=1");
 }
 
 TEST(TrustedRoots, TheDefaultSyncServerIsVerified) {

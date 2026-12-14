@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 env:
-  FONTS_REPO: diogo7dias/lector-fonts
+  FONTS_REPO: ${{ github.repository_owner }}/lector-fonts
 
 jobs:
   build-fonts:

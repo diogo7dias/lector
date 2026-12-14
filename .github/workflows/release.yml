@@ -150,7 +150,7 @@ jobs:
             printf '\n---\n\n' >> "$NOTES_FILE"
           fi
           cat >> "$NOTES_FILE" <<'EOF'
-          **Easiest install:** use the [browser flasher](https://diogo7dias.github.io/lector-web/#flash) (Chrome/Edge, USB cable). Pick **X3 / X4**, **X4 Pro** or **X4 Classic** first.
+          **Easiest install:** use the [browser flasher](https://lector.ddmo.dev/#flash) (Chrome/Edge, USB cable). Pick **X3 / X4**, **X4 Pro** or **X4 Classic** first.
 
           **Update from the SD card:** download `firmware.bin` (X3/X4), `firmware-x4pro.bin` (X4 Pro) or `firmware-x4c.bin` (X4 Classic, untested on a real device), copy it to the SD card, then on the device open Settings and choose SD Card Firmware Update.
 
@@ -239,7 +239,7 @@ jobs:
           X4C_DIR=.pio/build/x4c
           test -f "$X4C_DIR/firmware.bin" || { echo "missing $X4C_DIR/firmware.bin; the X4 Classic would have no USB image" >&2; exit 1; }
           git clone --depth 1 \
-            "https://x-access-token:${WALLPAPER_TOKEN}@github.com/diogo7dias/lector-web.git" site
+            "https://x-access-token:${WALLPAPER_TOKEN}@github.com/${GITHUB_REPOSITORY_OWNER}/lector-web.git" site
           DEST="site/flash/firmware/${FW_DIR}"
           mkdir -p "$DEST"
           cp "$BUILD_DIR/firmware.bin" "$BUILD_DIR/bootloader.bin" "$BUILD_DIR/partitions.bin" "$DEST/"
@@ -318,11 +318,11 @@ jobs:
           # HTTPS and serves the firmware it points at to the reader, so this file
           # is what makes lector installable on a locked X3/X4 at all. Schema and
           # field names come from crosspoint-tools/unlocker-tool/INTEGRATION.md.
-          python3 - "$VERSION" "$NUM" "$BUILD_DIR/firmware.bin" <<'PY'
+          python3 - "$VERSION" "$NUM" "$BUILD_DIR/firmware.bin" "$GITHUB_REPOSITORY_OWNER" <<'PY'
           import hashlib, json, os, sys
           from datetime import datetime, timezone
 
-          version, num, firmware = sys.argv[1], sys.argv[2], sys.argv[3]
+          version, num, firmware, owner = sys.argv[1:5]
           data = open(firmware, "rb").read()
           catalog = {
               "schema_version": 1,
@@ -333,8 +333,8 @@ jobs:
                       "name": version,
                       "version": num,
                       "released_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                      "notes": f"https://github.com/diogo7dias/lector/releases/tag/lector-{num}",
-                      "firmware_url": "https://diogo7dias.github.io/lector-web/flash/firmware/latest/firmware.bin",
+                      "notes": f"https://github.com/{owner}/lector/releases/tag/lector-{num}",
+                      "firmware_url": "https://lector.ddmo.dev/flash/firmware/latest/firmware.bin",
                       "firmware_sha256": hashlib.sha256(data).hexdigest(),
                       "size": len(data),
                       "supported_devices": ["x3", "x4"],

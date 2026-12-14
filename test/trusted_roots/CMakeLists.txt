@@ -4,6 +4,7 @@ add_executable(TrustedRootsTest
 
 target_include_directories(TrustedRootsTest PRIVATE
   ${REPO_ROOT}/lib/TrustedRoots
+  ${REPO_ROOT}/src/network
 )
 
 target_link_libraries(TrustedRootsTest PRIVATE

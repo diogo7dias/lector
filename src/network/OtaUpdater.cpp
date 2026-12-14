@@ -16,6 +16,7 @@
 #include "FirmwareFlasher.h"
 #include "FirmwareVersion.h"
 #include "OtaRetryPolicy.h"
+#include "ReleaseUrls.h"
 #include "TlsHeapPolicy.h"
 #include "TlsScratchHeap.h"
 
@@ -24,19 +25,6 @@
 #endif
 
 namespace {
-// This fork's own releases, NOT upstream's. Pointed at crosspoint-reader until 0.24.1,
-// which meant Check for Updates offered upstream CrossPoint builds: a different firmware,
-// with different settings and a different feature set, installed straight over lector.
-// Only stable releases are returned here — /releases/latest skips prereleases, and every
-// release-candidate and experimental tag is published as one.
-constexpr char latestReleaseUrl[] = "https://api.github.com/repos/diogo7dias/lector/releases/latest";
-
-// The full list, newest first, prereleases included. Only Install Other
-// Firmware asks for this: on a reader whose USB flashing the vendor locked, a
-// prerelease may be the only build that can rescue it, and /releases/latest
-// hides prereleases by design.
-constexpr char releaseListUrl[] = "https://api.github.com/repos/diogo7dias/lector/releases?per_page=1";
-
 // Upstream CrossPoint releases endpoint, used as a fallback when checking for
 // foreign firmware or when connected to the CrossPoint OTA Unlocker (which spoofs
 // the upstream GitHub repository).
@@ -107,8 +95,8 @@ OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate(const bool includePrerele
   ReleaseJsonParser releaseParser;
 
   // Candidate URLs in priority order:
-  // 1. If includePrereleases (Install Other Firmware), try releaseListUrl first.
-  // 2. Try latestReleaseUrl (Lector's latest release).
+  // 1. If includePrereleases (Install Other Firmware), try release_urls::LIST first.
+  // 2. Try release_urls::LATEST (Lector's latest release).
   // 3. Fall back to upstreamReleaseUrl (for CrossPoint OTA Unlocker / upstream repos).
   //
   // Only Install Other Firmware gets step 3. Reachable from the plain check, one
@@ -117,8 +105,8 @@ OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate(const bool includePrerele
   // a different firmware as an update: the 0.24.1 regression again.
   const char* candidateUrls[3];
   size_t numCandidates = 0;
-  if (includePrereleases) candidateUrls[numCandidates++] = releaseListUrl;
-  candidateUrls[numCandidates++] = latestReleaseUrl;
+  if (includePrereleases) candidateUrls[numCandidates++] = release_urls::LIST;
+  candidateUrls[numCandidates++] = release_urls::LATEST;
   if (includePrereleases) candidateUrls[numCandidates++] = upstreamReleaseUrl;
 
   bool ok = false;
@@ -136,7 +124,7 @@ OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate(const bool includePrerele
 #elif FREEINK_DEVICE_X4CLASSIC
     releaseParser.setPreferredAssetName("firmware-x4c.bin");
 #endif
-    releaseParser.setListMode(includePrereleases && (candidateUrls[i] == releaseListUrl));
+    releaseParser.setListMode(includePrereleases && (candidateUrls[i] == release_urls::LIST));
     LOG_DBG("OTA", "Trying release check URL: %s", candidateUrls[i]);
     ok = HttpDownloader::fetchUrl(candidateUrls[i], [&releaseParser](const uint8_t* data, size_t len) {
       releaseParser.feed(reinterpret_cast<const char*>(data), len);
