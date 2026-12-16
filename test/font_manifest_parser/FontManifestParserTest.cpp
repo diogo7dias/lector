@@ -16,7 +16,7 @@ namespace {
 // and "scripts" arrays it never looks at either.
 const char* kRealisticManifest = R"JSON({
   "version": 1,
-  "baseUrl": "https://github.com/diogo7dias/lector-fonts/releases/download/sd-fonts-m1-b4/",
+  "baseUrl": "https://github.com/kiokonaki/lector-fonts/releases/download/sd-fonts-m1-b4/",
   "scriptGroups": {
     "latin": ["latin", "latin-ext"],
     "cyrillic": ["cyrillic"]
@@ -64,7 +64,7 @@ TEST(FontManifestParser, ParsesFamiliesAndFiles) {
 
   ASSERT_FALSE(parser.hasError());
   EXPECT_EQ(parser.version(), 1);
-  EXPECT_STREQ(parser.baseUrl(), "https://github.com/diogo7dias/lector-fonts/releases/download/sd-fonts-m1-b4/");
+  EXPECT_STREQ(parser.baseUrl(), "https://github.com/kiokonaki/lector-fonts/releases/download/sd-fonts-m1-b4/");
 
   const auto& families = parser.families();
   ASSERT_EQ(families.size(), 2u);
@@ -292,7 +292,7 @@ TEST(FontManifestParser, ResetClearsPreviousParse) {
 // problem without anyone checking that the published document still fits the
 // parser's fixed caps. It does, and this keeps it that way: the fixture is a
 // byte-for-byte copy of
-// https://github.com/diogo7dias/lector-fonts/releases/download/sd-fonts-m1-b4/fonts.json
+// https://github.com/kiokonaki/lector-fonts/releases/download/sd-fonts-m1-b4/fonts.json
 // and the parse runs in the same 1024-byte chunks FontDownloadActivity feeds
 // off the SD card, so a manifest that outgrows MAX_FAMILIES,
 // MAX_FILES_PER_FAMILY, the name/description buffers or the baseUrl buffer
@@ -325,7 +325,7 @@ TEST(FontManifestParserPublished, ParsesTheManifestTheDeviceDownloads) {
   EXPECT_FALSE(parser.tooLarge());
   EXPECT_FALSE(parser.outOfMemory());
   EXPECT_EQ(parser.version(), 1);
-  EXPECT_STREQ(parser.baseUrl(), "https://github.com/diogo7dias/lector-fonts/releases/download/sd-fonts-m1-b4/");
+  EXPECT_STREQ(parser.baseUrl(), "https://github.com/kiokonaki/lector-fonts/releases/download/sd-fonts-m1-b4/");
 
   const auto& families = parser.families();
   EXPECT_FALSE(families.empty());
