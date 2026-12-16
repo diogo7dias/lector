@@ -25,7 +25,7 @@ There are four ways to install fonts:
 ### Option 3: Manual SD card copy
 
 1. Download font files from the
-   [lector-fonts repository](https://github.com/diogo7dias/lector-fonts)
+   [lector-fonts repository](https://github.com/kiokonaki/lector-fonts)
 2. Copy font family folders to one of two locations on your SD card:
 
    - `/.fonts/` — hidden directory (preferred; keeps the SD root tidy
@@ -132,7 +132,7 @@ What this means in practice:
 ## Available Pre-Built Fonts
 
 The current list of pre-built fonts is maintained in the
-[lector-fonts repository](https://github.com/diogo7dias/lector-fonts).
+[lector-fonts repository](https://github.com/kiokonaki/lector-fonts).
 
 Every family is built at point sizes 10 through 18, so the reader offers nine
 steps rather than the four the built-in font has. OpenDyslexic is the exception:

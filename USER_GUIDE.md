@@ -13,7 +13,7 @@ screens, the in-book menu, and every setting the firmware ships with.
 > learns the panel controller from the panel itself at boot, and falls back to the factory's
 > `hw_calib/screenType` key; a full flash erase loses that key, and an older SSD1677 unit may
 > then show a blank screen. Please report what works and what does not in the
-> [issue tracker](https://github.com/diogo7dias/lector/issues).
+> [issue tracker](https://github.com/kiokonaki/lector/issues).
 
 A few names on the device and on the SD card still read "CrossPoint", the project Lector
 forked from: the `/.crosspoint` folder on the card, the `crosspoint.local` web address, and
@@ -1174,7 +1174,7 @@ Three ways to install one:
    `.cpfont` files. On the X4 Pro the page also takes `.ttf` and `.otf` files (2 MB at most
    per file); the X4 and X3 refuse them.
 3. **From your computer:** copy fonts into `/.fonts/` (preferred) or `/fonts/` on the card.
-   Files come from the [lector-fonts repository](https://github.com/diogo7dias/lector-fonts).
+   Files come from the [lector-fonts repository](https://github.com/kiokonaki/lector-fonts).
 
 Downloadable families are built at point sizes 10 through 18, so a family gives you nine
 reading sizes. OpenDyslexic is the exception, at 8 through 16, because its glyphs run larger
