@@ -1,4 +1,4 @@
-<!-- lector-version: 0.67.0 -->
+<!-- lector-version: 0.67.1 -->
 
 # Lector User Guide
 
